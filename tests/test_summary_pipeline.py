@@ -29,13 +29,15 @@ def make_sites():
          "retiring_mw_2026_2030": None, "operating_mw_remaining": 0, "verified_load_mw": None,
          "lat": 40.0, "lon": -80.0, "state": "PA", "iso_rto": "PJM", "ba_code": "", "ba_is_proxy": False,
          "repower_signal": False, "retired_eligible": True, "watchlist_eligible": False, "physical_site_id": "",
-         "nearby_other_eia_count": 0, "deal_status": "not_checked"},
+         "nearby_other_eia_count": 0, "deal_status": "unresolved", "deal_reviewed_utc": "2026-01-02",
+         "deal_source_url": "https://example.test/a"},
         {"site_id": "EIA-002", "name": "B", "asset_type": "coal", "status": "retired_full", "confidence": "C",
          "capacity_mw_best": 300, "capacity_basis": "retired nameplate", "retired_mw": 300,
          "retiring_mw_2026_2030": None, "operating_mw_remaining": 0, "verified_load_mw": None,
          "lat": 40.1, "lon": -80.1, "state": "PA", "iso_rto": "PJM", "ba_code": "", "ba_is_proxy": False,
          "repower_signal": False, "retired_eligible": True, "watchlist_eligible": False, "physical_site_id": "",
-         "nearby_other_eia_count": 0, "deal_status": "not_checked"},
+         "nearby_other_eia_count": 0, "deal_status": "retired_confirmed", "deal_reviewed_utc": "2026-01-03",
+         "deal_source_url": "https://example.test/b"},
         {"site_id": "EIA-003", "name": "C", "asset_type": "gas", "status": "retired_partial", "confidence": "C",
          "capacity_mw_best": 100, "capacity_basis": "planned retirement nameplate", "retired_mw": 20,
          "retiring_mw_2026_2030": 110, "operating_mw_remaining": 110, "verified_load_mw": None,
@@ -86,6 +88,22 @@ def provenance_rows(d):
 
 
 class SummaryPipelineTests(unittest.TestCase):
+    def test_primary_key_provenance_row_is_exactly_validated(self):
+        d = make_sites().iloc[[0]].copy()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "provenance.csv"
+            rows = provenance_rows(d)
+            rows.append({"site_id": "EIA-001", "field": "site_id", "value": "EIA-001", "source": "derived",
+                         "source_file": "", "retrieved": "2026-01-01", "confidence": "B"})
+            pd.DataFrame(rows).to_csv(path, index=False)
+            sources, _, provenance = site_data._sources_and_sites(d, path)
+            self.assertIn("derived", sources)
+            self.assertIn("site_id", set(provenance.field))
+            rows[-1]["value"] = "EIA-WRONG"
+            pd.DataFrame(rows).to_csv(path, index=False)
+            with self.assertRaisesRegex(ValueError, "does not exactly match.*site_id"):
+                site_data._sources_and_sites(d, path)
+
     def test_release_reconciliation_checks_basis_and_full_zone_totals(self):
         with tempfile.TemporaryDirectory() as tmp:
             processed, summary_dir, _ = write_fixture(pathlib.Path(tmp))
@@ -146,7 +164,8 @@ class SummaryPipelineTests(unittest.TestCase):
         d = pd.concat([d, pd.DataFrame([{
             "site_id": "EIA-006", "name": "C", "asset_type": "coal", "status": "retired_full", "confidence": "B",
             "retired_mw": 600, "retired_eligible": True, "repower_signal": False, "lat": 40.0, "lon": -80.0,
-            "iso_rto": "PJM", "ba_code": "", "ba_is_proxy": False, "nearby_other_eia_count": 0, "deal_status": "not_checked"
+            "iso_rto": "PJM", "ba_code": "", "ba_is_proxy": False, "nearby_other_eia_count": 0,
+            "deal_status": "unresolved", "deal_reviewed_utc": "2026-01-04", "deal_source_url": "https://example.test/c"
         }])], ignore_index=True)
         a = summary.bundle_candidates(d)
         b = summary.bundle_candidates(d.sample(frac=1, random_state=7))
@@ -159,6 +178,27 @@ class SummaryPipelineTests(unittest.TestCase):
         self.assertTrue(multi.site_ids.map(lambda ids: all(sid not in {"EIA-006", "EIA-004", "EIA-005"} for sid in ids.split(";"))).all())
         self.assertTrue(multi.anchor_id.isin(multi.site_ids.str.split(";").map(set).explode()).all())
         self.assertTrue(multi.illustrative.all())
+
+    def test_bundle_requires_documented_usable_deal_review(self):
+        d = make_sites().iloc[[0]].copy()
+        d.loc[:, "retired_mw"] = 600
+        d.loc[:, "deal_status"] = "unresolved"
+        d.loc[:, "deal_reviewed_utc"] = "2026-01-02"
+        d.loc[:, "deal_source_url"] = "https://example.test/review"
+        self.assertEqual(len(summary.bundle_candidates(d)), 1)
+        for field, value in [("deal_status", "not_checked"), ("deal_status", "acquired"),
+                             ("deal_reviewed_utc", ""), ("deal_reviewed_utc", "not-a-date"),
+                             ("deal_source_url", ""), ("deal_source_url", "file:///tmp/review")]:
+            bad = d.copy()
+            bad.loc[:, field] = value
+            self.assertEqual(len(summary.bundle_candidates(bad)), 0, (field, value))
+
+    def test_empty_bundle_pool_when_no_candidate_has_documented_review(self):
+        d = make_sites().iloc[[0, 1]].copy()
+        d.loc[:, "deal_status"] = "not_checked"
+        b = summary.bundle_candidates(d)
+        self.assertEqual(len(b), 0)
+        self.assertIn("n_sites", b.columns)
 
     def test_empty_bundles_are_typed(self):
         d = make_sites().iloc[[2]].copy()

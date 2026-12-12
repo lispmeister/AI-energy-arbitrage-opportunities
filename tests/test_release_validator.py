@@ -2,6 +2,7 @@ import importlib.util
 import pathlib
 import tempfile
 import unittest
+import csv
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("release_validator", ROOT / "scripts/31_validate_release.py")
@@ -32,6 +33,30 @@ class ReleaseValidatorTests(unittest.TestCase):
             path.write_text("site_id,name\nEIA-1\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "row width"):
                 release._validate_csv(path)
+
+    def test_published_bundle_members_require_a_dated_linked_review(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            processed = root / "processed"
+            summary = processed / "summary"
+            summary.mkdir(parents=True)
+            with (processed / "sites.csv").open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=["site_id", "deal_status", "deal_reviewed_utc", "deal_source_url"])
+                writer.writeheader()
+                writer.writerow({"site_id": "EIA-1", "deal_status": "unresolved", "deal_reviewed_utc": "2026-12-12",
+                                 "deal_source_url": "https://example.test/review"})
+            with (summary / "bundles_500mw.csv").open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=["site_ids"])
+                writer.writeheader()
+                writer.writerow({"site_ids": "EIA-1"})
+            release._validate_bundle_deal_screens(processed, summary)
+            with (processed / "sites.csv").open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=["site_id", "deal_status", "deal_reviewed_utc", "deal_source_url"])
+                writer.writeheader()
+                writer.writerow({"site_id": "EIA-1", "deal_status": "not_checked", "deal_reviewed_utc": "",
+                                 "deal_source_url": ""})
+            with self.assertRaisesRegex(ValueError, "lacks an allowed documented deal screen"):
+                release._validate_bundle_deal_screens(processed, summary)
 
 
 if __name__ == "__main__":

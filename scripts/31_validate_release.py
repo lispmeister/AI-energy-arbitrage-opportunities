@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from datetime import date
 import html.parser
 import hashlib
 import json
@@ -337,6 +338,34 @@ def _validate_summary_reconciliation(processed: pathlib.Path, summary: pathlib.P
         fail("Retired-full zone totals do not reconcile to eligible full-retirement records")
 
 
+def _validate_bundle_deal_screens(processed: pathlib.Path, summary: pathlib.Path) -> None:
+    """Every published example member must have a dated, linked deal review."""
+    with (processed / "sites.csv").open(newline="", encoding="utf-8-sig") as stream:
+        sites = {row["site_id"]: row for row in csv.DictReader(stream)}
+    with (summary / "bundles_500mw.csv").open(newline="", encoding="utf-8-sig") as stream:
+        bundles = list(csv.DictReader(stream))
+    allowed = {"unresolved", "retired_confirmed"}
+    for bundle in bundles:
+        ids = [site_id for site_id in bundle.get("site_ids", "").split(";") if site_id]
+        if not ids or len(ids) != len(set(ids)):
+            fail("Bundle must have a nonempty, duplicate-free member ID list")
+        for site_id in ids:
+            site = sites.get(site_id)
+            if site is None:
+                fail(f"Bundle references unknown site ID: {site_id}")
+            status = site.get("deal_status", "").strip().lower()
+            if status not in allowed:
+                fail(f"Bundle member lacks an allowed documented deal screen: {site_id} ({status or 'blank'})")
+            reviewed = site.get("deal_reviewed_utc", "").strip()
+            try:
+                date.fromisoformat(reviewed[:10])
+            except ValueError:
+                fail(f"Bundle member has no parseable deal review date: {site_id}")
+            source = urlsplit(site.get("deal_source_url", "").strip())
+            if source.scheme not in {"http", "https"} or not source.netloc:
+                fail(f"Bundle member has no usable deal review URL: {site_id}")
+
+
 def validate_release(*, strict_sources: bool = True) -> None:
     _validate_published_files()
     _validate_site_references()
@@ -350,6 +379,7 @@ def validate_release(*, strict_sources: bool = True) -> None:
         stage = pathlib.Path(temporary)
         _run_stage_builds(stage)
         _validate_summary_reconciliation(stage / "data/processed", stage / "data/processed/summary")
+        _validate_bundle_deal_screens(stage / "data/processed", stage / "data/processed/summary")
         _compare_dirs(stage / "data/processed/summary", SUMMARY)
         # State outlines are a separate pinned source artifact, not produced by stage 30.
         _compare_dirs(stage / "site/data", SITE_DATA, ignored={STATE_OUTLINES})

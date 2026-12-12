@@ -29,6 +29,7 @@ STRING_COLUMNS = {
     "planned_retirement_last_year", "last_unit_retirement_year",
 }
 BOOL_COLUMNS = {"retired_eligible", "watchlist_eligible", "repower_signal", "ba_is_proxy"}
+REVIEWED_DEAL_STATUSES = {"unresolved", "retired_confirmed"}
 GENERATED_SUMMARY_FILES = {
     "artifact_manifest.json", "stats.json", "retired_candidates_100mw.csv", "watchlist_100mw.csv",
     "top_candidates_100mw.csv", "bundles_500mw.csv", "bundles_singles_500mw.csv",
@@ -178,10 +179,16 @@ def bundle_candidates(d: pd.DataFrame, radius_km=150.0, target_mw=500.0) -> pd.D
     size_ok = (x._mw.ge(50) & x._mw.le(300)) | x._mw.ge(500)
     eligible = full_retirement & size_ok & repower.eq(False)
     proxy = x.get("ba_is_proxy", pd.Series(False, index=x.index)).map(_as_bool)
-    conflicts = _text(x.get("deal_status", pd.Series("not_checked", index=x.index))).str.lower().isin(
-        {"acquired", "redevelopment", "operating"})
+    deal_status = _text(x.get("deal_status", pd.Series("", index=x.index))).str.strip().str.lower()
+    review_url = _text(x.get("deal_source_url", pd.Series("", index=x.index))).str.strip()
+    review_date = pd.to_datetime(_text(x.get("deal_reviewed_utc", pd.Series("", index=x.index))), errors="coerce", utc=True)
+    documented_review = (
+        deal_status.isin(REVIEWED_DEAL_STATUSES)
+        & review_url.str.match(r"^https?://[^/\s]+", case=False)
+        & review_date.notna()
+    )
     nearby = pd.to_numeric(x.get("nearby_other_eia_count", pd.Series(0, index=x.index)), errors="coerce").fillna(0).gt(0)
-    x = x[eligible & ~proxy & ~conflicts & ~nearby & x.zone.ne("Unmapped") & x.lat.between(-90, 90) & x.lon.between(-180, 180) & x._mw.notna()]
+    x = x[eligible & documented_review & ~proxy & ~nearby & x.zone.ne("Unmapped") & x.lat.between(-90, 90) & x.lon.between(-180, 180) & x._mw.notna()]
     # If multiple records have a reviewed physical-site ID, retain one stable representative.
     x["_physical"] = _text(x.get("physical_site_id", pd.Series("", index=x.index)))
     reviewed = x[x._physical.ne("")].sort_values("site_id").drop_duplicates("_physical", keep="first")

@@ -141,7 +141,9 @@ def _sources_and_sites(d, provenance):
         raise ValueError(f"provenance.csv contains unknown fields: {sorted(unknown_fields)[:3]}")
     by_id = d.set_index("site_id")
     for item in p.itertuples(index=False):
-        value = by_id.at[item.site_id, item.field]
+        # The primary key is already the lookup index, so validate its provenance
+        # directly instead of looking for a non-key value column on that index.
+        value = item.site_id if item.field == "site_id" else by_id.at[item.site_id, item.field]
         if str(item.value) != str(value):
             raise ValueError(f"provenance value does not exactly match sites.csv for {(item.site_id, item.field)}")
     sources = sorted({str(s).strip() for s in p.source if str(s).strip()})
