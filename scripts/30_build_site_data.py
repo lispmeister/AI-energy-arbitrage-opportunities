@@ -53,6 +53,27 @@ def _summary_build_revision():
     return h.hexdigest()
 
 
+def _validate_summary_manifest(summary: pathlib.Path, expected_input: str) -> None:
+    manifest_path = summary / "artifact_manifest.json"
+    if not manifest_path.is_file():
+        raise ValueError("Summary artifact manifest is missing; rerun 20_summarize.py")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("input_revision") != expected_input:
+        raise ValueError("Summary is stale: artifact manifest input does not match sites/provenance")
+    if manifest.get("build_revision") != _summary_build_revision():
+        raise ValueError("Summary artifacts are stale: summary manifest builder revision does not match; rerun 20_summarize.py")
+    expected_files = manifest.get("files")
+    if not isinstance(expected_files, dict) or not expected_files:
+        raise ValueError("Summary artifact manifest has no file hashes; rerun 20_summarize.py")
+    actual_files = {p.name for p in summary.iterdir() if p.is_file() and p.name != manifest_path.name}
+    if actual_files != set(expected_files):
+        raise ValueError("Summary artifact set is incomplete or contains stale files; rerun 20_summarize.py")
+    for name, digest in expected_files.items():
+        path = summary / name
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Summary artifact is stale or modified: {name}; rerun 20_summarize.py")
+
+
 def _clean(value):
     if value is None or value is pd.NA:
         return None
@@ -113,6 +134,14 @@ def _sources_and_sites(d, provenance):
     unknown_ids = set(p.site_id) - set(d.site_id)
     if unknown_ids:
         raise ValueError(f"provenance.csv contains unknown site IDs: {sorted(unknown_ids)[:3]}")
+    unknown_fields = set(p.field) - set(d.columns)
+    if unknown_fields:
+        raise ValueError(f"provenance.csv contains unknown fields: {sorted(unknown_fields)[:3]}")
+    by_id = d.set_index("site_id")
+    for item in p.itertuples(index=False):
+        value = by_id.at[item.site_id, item.field]
+        if str(item.value) != str(value):
+            raise ValueError(f"provenance value does not exactly match sites.csv for {(item.site_id, item.field)}")
     sources = sorted({str(s).strip() for s in p.source if str(s).strip()})
     source_idx = {source: i for i, source in enumerate(sources)}
     site_sources = p.groupby("site_id", sort=True).source.apply(
@@ -228,6 +257,7 @@ def build(processed=PROCESSED, summary=SUMMARY, out=OUT):
     d = _read_sites(sites_path)
     stats = json.loads(stats_path.read_text(encoding="utf-8"), parse_constant=lambda x: (_ for _ in ()).throw(ValueError(f"Invalid JSON constant {x}")))
     current_input = _input_revision(sites_path, provenance_path)
+    _validate_summary_manifest(summary, current_input)
     if stats.get("input_revision") != current_input:
         raise ValueError("Summary is stale: sites.csv/provenance.csv do not match summary input_revision; rerun 20_summarize.py")
     if stats.get("build_revision") != _summary_build_revision():

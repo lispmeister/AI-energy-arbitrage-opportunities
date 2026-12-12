@@ -297,9 +297,11 @@ def _validate_summary_reconciliation(processed: pathlib.Path, summary: pathlib.P
     capacity = [number(row, "capacity_mw_best") for row in rows]
     basis = [row.get("capacity_basis", "").strip() for row in rows]
     known_basis = {}
+    basis_mw = {}
     for value, key in zip(capacity, basis):
         if value is not None and key:
             known_basis[key] = known_basis.get(key, 0) + 1
+            basis_mw[key] = basis_mw.get(key, 0.0) + value
     basis_sites = sum(known_basis.values())
     unknown_basis = sum(value is not None and not key for value, key in zip(capacity, basis))
     unknown_capacity = sum(value is None for value in capacity)
@@ -307,6 +309,10 @@ def _validate_summary_reconciliation(processed: pathlib.Path, summary: pathlib.P
         fail("Capacity coverage and unknown-basis totals do not reconcile to sites.csv")
     if stats.get("capacity_sites_with_unknown_basis") != unknown_basis:
         fail("Known-capacity rows with unknown basis do not reconcile to sites.csv")
+    stated_basis = stats.get("capacity_by_basis")
+    actual_basis = [{"basis": key, "sites": known_basis[key], "mw": round(basis_mw[key], 3)} for key in sorted(known_basis)]
+    if stated_basis != actual_basis:
+        fail(f"Capacity totals by basis do not reconcile: computed={actual_basis}, stats={stated_basis}")
     for key in ("by_asset_type", "by_state", "by_iso", "by_zone", "by_confidence", "by_status"):
         groups = stats.get(key)
         if not isinstance(groups, list) or sum(int(group.get("sites", 0)) for group in groups) != total:
@@ -317,6 +323,18 @@ def _validate_summary_reconciliation(processed: pathlib.Path, summary: pathlib.P
             values = list(csv.DictReader(stream))
         if sum(int(row["sites"]) for row in values) != total:
             fail(f"Summary table {name} does not partition all {total} sites")
+
+    eligible_full = [row for row in rows if row.get("status", "").strip() == "retired_full"
+                     and row.get("repower_signal", "").strip().lower() in {"false", "0", "no"}]
+    retired_values = [number(row, "retired_mw") for row in eligible_full]
+    retired_known = [value for value in retired_values if value is not None]
+    with (summary / "zone_totals_retired_full.csv").open(newline="", encoding="utf-8-sig") as stream:
+        zone_rows = list(csv.DictReader(stream))
+    zone_count = sum(int(row.get("sites", 0)) for row in zone_rows)
+    zone_known = sum(int(row.get("retired_mw_known_sites", 0)) for row in zone_rows)
+    zone_mw = sum(number(row, "mw__retired_nameplate") or 0 for row in zone_rows)
+    if (zone_count, zone_known, round(zone_mw, 3)) != (len(eligible_full), len(retired_known), round(sum(retired_known), 3)):
+        fail("Retired-full zone totals do not reconcile to eligible full-retirement records")
 
 
 def validate_release(*, strict_sources: bool = True) -> None:

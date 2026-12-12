@@ -19,6 +19,7 @@ def load_script(name):
 
 summary = load_script("20_summarize")
 site_data = load_script("30_build_site_data")
+release = load_script("31_validate_release")
 
 
 def make_sites():
@@ -85,6 +86,11 @@ def provenance_rows(d):
 
 
 class SummaryPipelineTests(unittest.TestCase):
+    def test_release_reconciliation_checks_basis_and_full_zone_totals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            processed, summary_dir, _ = write_fixture(pathlib.Path(tmp))
+            release._validate_summary_reconciliation(processed, summary_dir)
+
     def test_capacity_basis_unknown_geography_and_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -108,6 +114,32 @@ class SummaryPipelineTests(unittest.TestCase):
             self.assertIn("EIA-003", set(watch.site_id))
             combined = pd.read_csv(out / "top_candidates_100mw.csv", dtype=str, keep_default_na=False)
             self.assertIn("EIA-003", set(combined.site_id))
+
+    def test_overlapping_candidate_cohorts_keep_independent_measures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            processed = root / "processed"
+            out = processed / "summary"
+            processed.mkdir()
+            out.mkdir()
+            d = make_sites()
+            d.loc[d.site_id.eq("EIA-001"), ["watchlist_eligible", "retiring_mw_2026_2030"]] = [True, 125]
+            d.to_csv(processed / "sites.csv", index=False, lineterminator="\n")
+            stats = summary.build(processed=processed, summary=out)
+            retired = pd.read_csv(out / "retired_candidates_100mw.csv", dtype=str, keep_default_na=False).set_index("site_id")
+            watch = pd.read_csv(out / "watchlist_100mw.csv", dtype=str, keep_default_na=False).set_index("site_id")
+            combined = pd.read_csv(out / "top_candidates_100mw.csv", dtype=str, keep_default_na=False).set_index("site_id")
+            self.assertIn("EIA-001", retired.index)
+            self.assertIn("EIA-001", watch.index)
+            self.assertEqual(float(retired.loc["EIA-001", "candidate_mw"]), 240.0)
+            self.assertEqual(float(watch.loc["EIA-001", "candidate_mw"]), 125.0)
+            self.assertEqual(len(combined.loc[["EIA-001"]]), 1)
+            self.assertEqual(combined.loc["EIA-001", "candidate_type"], "both")
+            self.assertEqual(combined.loc["EIA-001", "candidate_mw"], "")
+            self.assertTrue(combined.loc["EIA-001", "retired_candidate_eligible"] in {"True", "true"})
+            self.assertTrue(combined.loc["EIA-001", "watchlist_candidate_eligible"] in {"True", "true"})
+            self.assertEqual(stats["retired_candidates"]["sites"], 3)
+            self.assertEqual(stats["watchlist_candidates"]["sites"], 2)
 
     def test_bundle_invariants_and_stable_membership(self):
         d = make_sites()
@@ -158,6 +190,24 @@ class SummaryPipelineTests(unittest.TestCase):
             with open(processed / "sites.csv", "a") as f:
                 f.write("\n")
             with self.assertRaisesRegex(ValueError, "Summary is stale"):
+                site_data.build(processed=processed, summary=summary_dir, out=out)
+
+    def test_site_export_rejects_modified_summary_artifact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, summary_dir, out = write_fixture(pathlib.Path(tmp))
+            with open(summary_dir / "by_state.csv", "a") as f:
+                f.write("\n")
+            with self.assertRaisesRegex(ValueError, "Summary artifact is stale"):
+                site_data.build(processed=out.parent / "processed", summary=summary_dir, out=out)
+
+    def test_site_export_rejects_provenance_value_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            processed, summary_dir, out = write_fixture(pathlib.Path(tmp))
+            p = pd.read_csv(processed / "provenance.csv", dtype=str, keep_default_na=False)
+            p.loc[0, "value"] = "different value"
+            p.to_csv(processed / "provenance.csv", index=False, lineterminator="\n")
+            summary.build(processed=processed, summary=summary_dir)
+            with self.assertRaisesRegex(ValueError, "provenance value does not exactly match"):
                 site_data.build(processed=processed, summary=summary_dir, out=out)
 
     def test_site_export_rejects_incomplete_provenance(self):

@@ -29,6 +29,11 @@ STRING_COLUMNS = {
     "planned_retirement_last_year", "last_unit_retirement_year",
 }
 BOOL_COLUMNS = {"retired_eligible", "watchlist_eligible", "repower_signal", "ba_is_proxy"}
+GENERATED_SUMMARY_FILES = {
+    "artifact_manifest.json", "stats.json", "retired_candidates_100mw.csv", "watchlist_100mw.csv",
+    "top_candidates_100mw.csv", "bundles_500mw.csv", "bundles_singles_500mw.csv",
+    "bundles_multisite_500mw.csv", "zone_totals_all.csv", "zone_totals_retired_full.csv",
+}
 
 
 def read_sites(path: pathlib.Path) -> pd.DataFrame:
@@ -130,6 +135,19 @@ def _zone_column(d: pd.DataFrame) -> pd.Series:
 
 def _write_csv(frame: pd.DataFrame, path: pathlib.Path) -> None:
     frame.to_csv(path, index=False, lineterminator="\n", na_rep="")
+
+
+def _write_artifact_manifest(summary: pathlib.Path, input_rev: str, build_rev: str) -> None:
+    """Stamp every generated summary so stage 30 cannot mix generations."""
+    files = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(summary.iterdir(), key=lambda p: p.name)
+        if path.is_file() and path.name != "artifact_manifest.json"
+    }
+    manifest = {"input_revision": input_rev, "build_revision": build_rev, "files": files}
+    (summary / "artifact_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def _number(row, field, default=0.0):
@@ -289,6 +307,11 @@ def _stats(d: pd.DataFrame, bundles: pd.DataFrame, input_rev: str, build_rev: st
 def build(processed=PROCESSED, summary=SUMMARY):
     processed, summary = pathlib.Path(processed), pathlib.Path(summary)
     summary.mkdir(parents=True, exist_ok=True)
+    # Clear only prior stage-20 products, so a failed/incomplete rerun cannot
+    # leave an older table beside freshly computed outputs.
+    for path in summary.iterdir():
+        if path.is_file() and (path.name in GENERATED_SUMMARY_FILES or (path.name.startswith("by_") and path.suffix == ".csv")):
+            path.unlink()
     sites_path = processed / "sites.csv"
     if not sites_path.exists():
         raise FileNotFoundError(f"Missing stage 10 input: {sites_path}")
@@ -299,17 +322,35 @@ def build(processed=PROCESSED, summary=SUMMARY):
     candidates = d.copy()
     retired_flag = candidates.get("retired_eligible", pd.Series(False, index=d.index)).map(_as_bool)
     watch_flag = candidates.get("watchlist_eligible", pd.Series(False, index=d.index)).map(_as_bool)
-    candidates["candidate_type"] = np.where(retired_flag, "retired", np.where(watch_flag, "watchlist", ""))
-    candidates["candidate_mw"] = np.where(retired_flag,
-        pd.to_numeric(candidates.get("retired_mw", pd.Series(index=d.index, dtype=float)), errors="coerce"),
-        pd.to_numeric(candidates.get("retiring_mw_2026_2030", pd.Series(index=d.index, dtype=float)), errors="coerce"))
-    candidates = candidates[candidates.candidate_type.ne("") & candidates.candidate_mw.ge(100)].copy()
+    retired_measure = pd.to_numeric(candidates.get("retired_mw", pd.Series(index=d.index, dtype=float)), errors="coerce")
+    watch_measure = pd.to_numeric(candidates.get("retiring_mw_2026_2030", pd.Series(index=d.index, dtype=float)), errors="coerce")
+    retired_csv = candidates[retired_flag & retired_measure.ge(100)].copy()
+    retired_csv["candidate_type"] = "retired"
+    retired_csv["candidate_mw"] = retired_measure.loc[retired_csv.index]
+    watch_csv = candidates[watch_flag & watch_measure.ge(100)].copy()
+    watch_csv["candidate_type"] = "watchlist"
+    watch_csv["candidate_mw"] = watch_measure.loc[watch_csv.index]
+    for cohort in (retired_csv, watch_csv):
+        cohort["planned_retirement_year"] = _text(cohort.get("planned_retirement_year", pd.Series("", index=cohort.index)))
+        cohort["planned_retirement_last_year"] = _text(cohort.get("planned_retirement_last_year", pd.Series("", index=cohort.index)))
+        cohort["last_unit_retirement_year"] = _text(cohort.get("last_unit_retirement_year", pd.Series("", index=cohort.index)))
+    retired_csv = retired_csv.sort_values(["confidence", "candidate_mw", "site_id"], ascending=[True, False, True], kind="mergesort")
+    watch_csv = watch_csv.sort_values(["confidence", "candidate_mw", "site_id"], ascending=[True, False, True], kind="mergesort")
+    # Match the browser's one-row-per-site combined view. Keep the two MW measures
+    # separate; an overlapping record has no single candidate_mw value.
+    candidate_ids = retired_csv.index.union(watch_csv.index)
+    candidates = candidates.loc[candidate_ids].copy()
+    candidates["retired_candidate_eligible"] = candidates.index.isin(retired_csv.index)
+    candidates["watchlist_candidate_eligible"] = candidates.index.isin(watch_csv.index)
+    both = candidates.retired_candidate_eligible & candidates.watchlist_candidate_eligible
+    candidates["candidate_type"] = np.where(both, "both", np.where(candidates.retired_candidate_eligible, "retired", "watchlist"))
+    candidates["candidate_mw"] = np.nan
+    candidates.loc[candidates.retired_candidate_eligible & ~both, "candidate_mw"] = retired_measure
+    candidates.loc[candidates.watchlist_candidate_eligible & ~both, "candidate_mw"] = watch_measure
     candidates["planned_retirement_year"] = _text(candidates.get("planned_retirement_year", pd.Series("", index=candidates.index)))
     candidates["planned_retirement_last_year"] = _text(candidates.get("planned_retirement_last_year", pd.Series("", index=candidates.index)))
     candidates["last_unit_retirement_year"] = _text(candidates.get("last_unit_retirement_year", pd.Series("", index=candidates.index)))
     candidates = candidates.sort_values(["candidate_type", "confidence", "candidate_mw", "site_id"], ascending=[True, True, False, True], kind="mergesort")
-    retired_csv = candidates[candidates.candidate_type.eq("retired")].copy()
-    watch_csv = candidates[candidates.candidate_type.eq("watchlist")].copy()
     _write_csv(retired_csv, summary / "retired_candidates_100mw.csv")
     _write_csv(watch_csv, summary / "watchlist_100mw.csv")
     _write_csv(candidates, summary / "top_candidates_100mw.csv")
@@ -340,6 +381,7 @@ def build(processed=PROCESSED, summary=SUMMARY):
     stats = _stats(d, bundles, input_rev, build_rev)
     stats_path = summary / "stats.json"
     stats_path.write_text(json.dumps(stats, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    _write_artifact_manifest(summary, input_rev, build_rev)
     print(json.dumps({k: stats[k] for k in ("total_sites", "sites_with_capacity_mw", "mapped_sites", "unmapped_sites", "input_revision", "build_revision")}, indent=2))
     return stats
 
