@@ -1,33 +1,6 @@
-name: Deploy site to GitHub Pages
-
-# Deploys the static site in site/ . To activate, move this file to .github/workflows/pages.yml. Manual trigger only until Pages is enabled for the repo
-# (Settings > Pages > Source: GitHub Actions). After that, add a push trigger:
-#   push:
-#     branches: [main]
-#     paths: ["site/**"]
-on:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+# Superseded by .github/workflows/pages.yml.
+# That workflow validates on pull requests and pushes. Manual runs stage a
+# validated Pages artifact by default. Deployment requires `publish: true`,
+# the main branch, and approval through the protected `github-pages` environment.
+# Only that deployment job has pages:write and id-token:write permissions.
+# Configure required reviewers on `github-pages` in repository settings.

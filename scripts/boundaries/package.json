@@ -1,0 +1,12 @@
+{
+  "name": "energy-site-state-boundaries",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "dependencies": {
+    "topojson-client": "3.1.0",
+    "us-atlas": "3.0.1"
+  }
+}

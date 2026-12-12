@@ -1,9 +1,6 @@
 """Focused regression checks for stage-10 record semantics and evidence."""
-import csv
 import json
-import os
 import pathlib
-import subprocess
 import sys
 import unittest
 
@@ -12,16 +9,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from record_helpers import exact_capacity_sum
 
-PYTHON = "/opt/homebrew/bin/python3"
-DEPS = "/private/tmp/energy-review.2R5Pda/deps"
-
-
 class RecordBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        env = os.environ.copy()
-        env["PYTHONPATH"] = DEPS + os.pathsep + env.get("PYTHONPATH", "")
-        subprocess.run([PYTHON, str(ROOT / "scripts/10_build_sites.py")], cwd=ROOT, env=env, check=True, capture_output=True, text=True)
+        # CI validates the committed snapshot without mutating it or requiring
+        # ignored raw downloads. Stage 10 is rebuilt separately during research.
         cls.sites = pd.read_csv(ROOT / "data/processed/sites.csv", dtype=str).fillna("")
         cls.provenance = pd.read_csv(ROOT / "data/processed/provenance.csv", dtype=str).fillna("")
         cls.by_id = cls.sites.set_index("site_id")

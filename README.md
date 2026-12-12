@@ -46,6 +46,7 @@ data/
     sites.csv             one row per candidate site
     sites.geojson         same sites as GeoJSON points
     provenance.csv        per-field provenance (site_id, field, value, source, source file, retrieved, confidence)
+    stage10_snapshot.json hashed stage-10 code, curated inputs, raw manifest and outputs
     summary/              by_*.csv breakdowns, top_candidates_100mw.csv, bundles_500mw.csv,
                           zone_totals_retired_full.csv, stats.json
 ```
@@ -104,7 +105,7 @@ Requires Python 3.11 or later.
 ```bash
 git clone <repo-url> && cd <repo>
 python3 -m venv venv
-./venv/bin/pip install pandas openpyxl xlrd scipy requests
+./venv/bin/pip install -r requirements-ci.txt
 
 cd scripts
 ../venv/bin/python 01_download_eia.py      # ~60 MB
@@ -114,7 +115,7 @@ cd scripts
 ../venv/bin/python 20_summarize.py
 ```
 
-The USGS aluminum PDF is committed. The download scripts skip files that already exist and record each download in `data/raw/MANIFEST.csv`. If a publisher changes a URL (EIA file names carry the month and year), update the URL in the script. The HIFLD checksums may change if the services are updated.
+The USGS aluminum PDF is committed. The download scripts skip files that already exist and record each download in `data/raw/MANIFEST.csv`. If a publisher changes a URL (EIA file names carry the month and year), update the URL in the script. The HIFLD checksums may change if the services are updated. Stage 10 writes `data/processed/stage10_snapshot.json`, which hashes source scripts, the raw manifest, curated inputs, and its three output files. Rerun stage 10 after any of those inputs change.
 
 ## Outputs
 
@@ -140,7 +141,7 @@ cd site && python3 -m http.server 8000            # open http://localhost:8000
 
 Rerun `30_build_site_data.py` after `10_build_sites.py` and `20_summarize.py`, and commit the changed files in `site/data/`.
 
-Deployment: `docs/pages.yml.example` is a ready workflow that publishes `site/` with the official Pages actions. It is stored as an example because pushing anything under `.github/workflows/` needs a GitHub token with the `workflow` scope. To activate it, run `gh auth refresh -s workflow`, then `mkdir -p .github/workflows && git mv docs/pages.yml.example .github/workflows/pages.yml` and push (or paste it in through the GitHub web UI). It runs manually (Actions tab, "Run workflow") until Pages is enabled for the repo (Settings > Pages > Source: GitHub Actions). Pages sites are public even when the repository is private, and private-repo Pages needs a paid GitHub plan, so confirm that publishing the data is intended first.
+Release checks run on pull requests and pushes through [.github/workflows/pages.yml](.github/workflows/pages.yml). They use the pinned Python dependencies in `requirements-ci.txt`, validate the committed CSV/GeoJSON and exact provenance, verify the stage-10 source/output snapshot, rebuild stages 20 and 30 from that snapshot in a clean temporary directory, and compare the rebuilt files with checked-in summaries and `site/data/`. The browser suite is a separate CI job. Manual runs stage a validated Pages artifact by default. Deployment requires selecting `publish: true`, running on `main`, and passing the protected `github-pages` environment; only that job receives Pages write and OIDC permissions. Configure required reviewers on that environment before enabling it. No workflow has been run to publish or activate Pages.
 
 ## Known limitations
 

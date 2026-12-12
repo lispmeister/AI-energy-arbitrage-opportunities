@@ -222,6 +222,9 @@ def build(processed=PROCESSED, summary=SUMMARY, out=OUT):
     for path in [sites_path, provenance_path, stats_path, bundle_path]:
         if not path.exists():
             raise FileNotFoundError(f"Required current stage input missing: {path}")
+    snapshot_path = processed / "stage10_snapshot.json"
+    stage10_snapshot = json.loads(snapshot_path.read_text(encoding="utf-8")) if snapshot_path.exists() else {}
+    stage10_revision = stage10_snapshot.get("snapshot_revision")
     d = _read_sites(sites_path)
     stats = json.loads(stats_path.read_text(encoding="utf-8"), parse_constant=lambda x: (_ for _ in ()).throw(ValueError(f"Invalid JSON constant {x}")))
     current_input = _input_revision(sites_path, provenance_path)
@@ -265,6 +268,8 @@ def build(processed=PROCESSED, summary=SUMMARY, out=OUT):
         "provenance_coverage": provenance_coverage,
         "bundle_examples": stats.get("bundle_examples", {"illustrative_only": True, "available_power_claim": False}),
     }
+    if stage10_revision:
+        meta["stage10_snapshot_revision"] = stage10_revision
     _json_write(out / "meta.json", meta)
 
     copy_names = ["sites.csv", "sites.geojson", "provenance.csv"]
@@ -282,7 +287,10 @@ def build(processed=PROCESSED, summary=SUMMARY, out=OUT):
             raise IOError(f"Copied artifact failed SHA-256 verification: {name}")
     # Byte-for-byte copy verification and a deterministic manifest prevent mixed snapshots.
     manifest = {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in sorted(copy_names)}
-    _json_write(out / "artifact_manifest.json", {"input_revision": current_input, "build_revision": _build_revision(), "files": manifest})
+    artifact_manifest = {"input_revision": current_input, "build_revision": _build_revision(), "files": manifest}
+    if stage10_revision:
+        artifact_manifest["stage10_snapshot_revision"] = stage10_revision
+    _json_write(out / "artifact_manifest.json", artifact_manifest)
     size = sum(p.stat().st_size for p in out.iterdir() if p.is_file())
     print(f"site/data: {len(rows)} sites, {len(bundles)} illustrative bundles, {size / 1e6:.2f} MB; input {current_input[:12]}")
     return meta

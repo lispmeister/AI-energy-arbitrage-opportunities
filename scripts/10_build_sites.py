@@ -10,6 +10,7 @@ import numpy as np, pandas as pd
 from scipy.spatial import cKDTree
 from grid import add_grid_context, add_nearby_eia_matches, add_ba_proxies
 from record_helpers import exact_capacity_sum
+from revisions import write_stage10_snapshot
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RAW, OUT = ROOT / "data/raw", ROOT / "data/processed"
@@ -653,4 +654,5 @@ for _, r in df.iterrows():
     feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]} if valid else None, "properties": props})
 with open(OUT / "sites.geojson", "w") as f:
     json.dump({"type": "FeatureCollection", "features": feats}, f, allow_nan=False, separators=(",", ":"))
+write_stage10_snapshot(ROOT)
 print(len(df), df.groupby(["asset_type", "status"]).size())
