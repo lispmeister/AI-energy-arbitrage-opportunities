@@ -324,7 +324,11 @@ def build(processed=PROCESSED, summary=SUMMARY):
     part["asset_type"] = _text(part.get("asset_type", pd.Series("", index=d.index))).replace("", "Unmapped")
     _write_csv(aggregate(part, ["iso_rto", "asset_type"]), summary / "by_iso_asset_type.csv")
     zone = aggregate(d.assign(zone=_zone_column(d)), ["zone"])
-    _write_csv(zone, summary / "zone_totals_retired_full.csv")
+    _write_csv(zone, summary / "zone_totals_all.csv")
+    full = d[d.get("status", pd.Series("", index=d.index)).eq("retired_full")].copy()
+    full = full[full.get("repower_signal", pd.Series(pd.NA, index=full.index)).map(_nullable_bool).eq(False)]
+    full["retired_mw"] = pd.to_numeric(full.get("retired_mw", pd.Series(index=full.index, dtype=float)), errors="coerce")
+    _write_csv(aggregate(full.assign(zone=_zone_column(full)), ["zone"]), summary / "zone_totals_retired_full.csv")
 
     bundles = bundle_candidates(d)
     _write_csv(bundles, summary / "bundles_500mw.csv")

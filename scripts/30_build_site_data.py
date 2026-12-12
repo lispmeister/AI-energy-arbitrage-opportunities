@@ -268,7 +268,7 @@ def build(processed=PROCESSED, summary=SUMMARY, out=OUT):
     copy_names = ["sites.csv", "sites.geojson", "provenance.csv"]
     copy_names += ["top_candidates_100mw.csv", "retired_candidates_100mw.csv", "watchlist_100mw.csv", "bundles_500mw.csv",
                    "bundles_singles_500mw.csv", "bundles_multisite_500mw.csv"]
-    copy_names += sorted(p.name for p in summary.glob("by_*.csv")) + ["zone_totals_retired_full.csv", "stats.json"]
+    copy_names += sorted(p.name for p in summary.glob("by_*.csv")) + ["zone_totals_all.csv", "zone_totals_retired_full.csv", "stats.json"]
     for name in copy_names:
         src = (processed / name) if name in {"sites.csv", "sites.geojson", "provenance.csv"} else (summary / name)
         if not src.exists():
