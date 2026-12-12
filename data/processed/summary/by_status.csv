@@ -1,8 +1,8 @@
-status,sites,sites_with_mw,mw
-retired_full,421,421,177356.0
-retired_partial,231,231,97403.0
-retiring_planned,48,48,30354.0
-operating_low_cf_proxy,124,124,23595.0
-acquired_in_redevelopment,1,1,482.0
-idled_per_usgs,1,0,0.0
-closure_signal_stopped_reporting,154,0,0.0
+status,group,sites,capacity_mw_best_known_sites,mw__psc_filing,mw_unknown_basis_sites,retired_mw_known_sites,mw__retired_nameplate,retiring_mw_2026_2030_known_sites,mw__planned_retirement_nameplate_2026_2030,operating_mw_remaining_known_sites,mw__operating_nameplate_remaining,planned_new_mw_same_plant_known_sites,mw__planned_new_nameplate,verified_load_mw_known_sites,mw__verified_load_service,mw__operating_nameplate,mw__retired_plant_nameplate,mw__planned_retirement_nameplate
+acquired_in_redevelopment,acquired_in_redevelopment,1,1,482.0,0,0,,0,,0,,0,,0,,,,
+closure_signal_stopped_reporting,closure_signal_stopped_reporting,154,0,,0,0,,0,,0,,0,,0,,,,
+idled_per_usgs,idled_per_usgs,1,0,,0,0,,0,,0,,0,,0,,,,
+operating_low_cf_proxy,operating_low_cf_proxy,124,124,,0,0,,0,,124,23580.9,124,40.0,0,,23580.9,,
+retired_full,retired_full,421,421,,0,421,177356.3,421,0.0,421,0.0,2,4546.0,0,,,177356.3,
+retired_partial,retired_partial,234,234,,0,234,97492.3,234,16567.1,234,161732.6,13,6590.3,0,,,97492.3,
+retiring_planned,retiring_planned,45,45,,0,45,0.0,45,28581.6,45,43313.4,4,3723.2,0,,,,28581.6

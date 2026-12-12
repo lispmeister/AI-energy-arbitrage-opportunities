@@ -1,61 +1,69 @@
-iso_rto,asset_type,sites,sites_with_mw,mw
-Non-RTO,1_coal_plant,82,82,59251.0
-PJM,1_coal_plant,79,79,52752.0
-MISO,1_coal_plant,81,81,39099.0
-Non-RTO,4_gas_oil_plant,79,79,21820.0
-MISO,4_gas_oil_plant,70,70,18719.0
-ERCOT,4_gas_oil_plant,43,43,18517.0
-CAISO,4_gas_oil_plant,27,27,16683.0
-PJM,4_gas_oil_plant,54,54,15991.0
-ERCOT,18_wind_congested,42,42,8018.0
-ERCOT,1_coal_plant,7,7,6733.0
-SPP,1_coal_plant,11,11,6477.0
-SPP,4_gas_oil_plant,35,35,6128.0
-SPP,18_wind_congested,34,34,6109.0
-ISO-NE,4_gas_oil_plant,17,17,5724.0
-CAISO,19_solar_curtailed,24,24,4866.0
-ERCOT,19_solar_curtailed,24,24,4602.0
-NYISO,4_gas_oil_plant,12,12,3738.0
-NYISO,1_coal_plant,10,10,3439.0
-ISO-NE,1_coal_plant,5,5,2888.0
-NYISO,5_nuclear_plant,2,2,2311.0
-CAISO,5_nuclear_plant,1,1,2254.0
-CAISO,1_coal_plant,3,3,1804.0
-MISO,5_nuclear_plant,2,2,1240.0
-ISO-NE,5_nuclear_plant,2,2,1233.0
-PJM,5_nuclear_plant,1,1,550.0
-SPP,5_nuclear_plant,1,1,502.0
-MISO,2_aluminum_smelter,2,1,482.0
-CAISO,8_refinery,4,0,0.0
-MISO,3_steel_mill,6,0,0.0
-MISO,10_auto_heavy_mfg,13,0,0.0
-ISO-NE,6_pulp_paper_mill,5,0,0.0
-ERCOT,8_refinery,2,0,0.0
-ISO-NE,10_auto_heavy_mfg,1,0,0.0
-ERCOT,2_aluminum_smelter,1,0,0.0
-CAISO,9_cement_plant,2,0,0.0
-ERCOT,10_auto_heavy_mfg,3,0,0.0
-CAISO,7_chemical_chlor_alkali,1,0,0.0
-CAISO,10_auto_heavy_mfg,1,0,0.0
-CAISO,3_steel_mill,1,0,0.0
-CAISO,6_pulp_paper_mill,2,0,0.0
-NYISO,3_steel_mill,1,0,0.0
-MISO,8_refinery,2,0,0.0
-NYISO,10_auto_heavy_mfg,3,0,0.0
-MISO,6_pulp_paper_mill,13,0,0.0
-Non-RTO,8_refinery,4,0,0.0
-Non-RTO,7_chemical_chlor_alkali,3,0,0.0
-Non-RTO,6_pulp_paper_mill,8,0,0.0
-Non-RTO,2_aluminum_smelter,2,0,0.0
-NYISO,8_refinery,1,0,0.0
-Non-RTO,10_auto_heavy_mfg,12,0,0.0
-MISO,7_chemical_chlor_alkali,5,0,0.0
-Non-RTO,9_cement_plant,3,0,0.0
-PJM,8_refinery,2,0,0.0
-PJM,6_pulp_paper_mill,11,0,0.0
-PJM,10_auto_heavy_mfg,10,0,0.0
-PJM,3_steel_mill,9,0,0.0
-PJM,9_cement_plant,2,0,0.0
-SPP,10_auto_heavy_mfg,5,0,0.0
-SPP,7_chemical_chlor_alkali,2,0,0.0
-SPP,8_refinery,1,0,0.0
+iso_rto,asset_type,group,sites,capacity_mw_best_known_sites,mw_unknown_basis_sites,retired_mw_known_sites,mw__retired_nameplate,retiring_mw_2026_2030_known_sites,mw__planned_retirement_nameplate_2026_2030,operating_mw_remaining_known_sites,mw__operating_nameplate_remaining,planned_new_mw_same_plant_known_sites,mw__planned_new_nameplate,verified_load_mw_known_sites,mw__verified_load_service,mw__operating_nameplate,mw__retired_plant_nameplate,mw__planned_retirement_nameplate,mw__psc_filing
+CAISO,10_auto_heavy_mfg,CAISO × 10_auto_heavy_mfg,1,0,0,0,,0,,0,,0,,0,,,,,
+CAISO,19_solar_curtailed,CAISO × 19_solar_curtailed,24,24,0,0,,0,,24,4866.5,24,0.0,0,,4866.5,,,
+CAISO,1_coal_plant,CAISO × 1_coal_plant,3,3,0,3,1804.2,3,0.0,3,0.0,0,,0,,,1804.2,,
+CAISO,3_steel_mill,CAISO × 3_steel_mill,1,0,0,0,,0,,0,,0,,0,,,,,
+CAISO,4_gas_oil_plant,CAISO × 4_gas_oil_plant,27,27,0,27,15071.3,27,2945.0,27,6557.6,1,43.3,0,,,15071.3,1612.0,
+CAISO,5_nuclear_plant,CAISO × 5_nuclear_plant,1,1,0,1,2254.0,1,0.0,1,0.0,0,,0,,,2254.0,,
+CAISO,6_pulp_paper_mill,CAISO × 6_pulp_paper_mill,2,0,0,0,,0,,0,,0,,0,,,,,
+CAISO,7_chemical_chlor_alkali,CAISO × 7_chemical_chlor_alkali,1,0,0,0,,0,,0,,0,,0,,,,,
+CAISO,8_refinery,CAISO × 8_refinery,4,0,0,0,,0,,0,,0,,0,,,,,
+CAISO,9_cement_plant,CAISO × 9_cement_plant,2,0,0,0,,0,,0,,0,,0,,,,,
+ERCOT,10_auto_heavy_mfg,ERCOT × 10_auto_heavy_mfg,3,0,0,0,,0,,0,,0,,0,,,,,
+ERCOT,18_wind_congested,ERCOT × 18_wind_congested,42,42,0,0,,0,,42,8003.6,42,0.0,0,,8003.6,,,
+ERCOT,19_solar_curtailed,ERCOT × 19_solar_curtailed,24,24,0,0,,0,,24,4601.7,24,40.0,0,,4601.7,,,
+ERCOT,1_coal_plant,ERCOT × 1_coal_plant,7,7,0,7,6167.4,7,566.0,7,1488.5,0,,0,,,6167.4,566.0,
+ERCOT,2_aluminum_smelter,ERCOT × 2_aluminum_smelter,1,0,0,0,,0,,0,,0,,0,,,,,
+ERCOT,4_gas_oil_plant,ERCOT × 4_gas_oil_plant,43,43,0,43,17624.7,43,892.0,43,11726.1,0,,0,,,17624.7,892.0,
+ERCOT,7_chemical_chlor_alkali,ERCOT × 7_chemical_chlor_alkali,1,0,0,0,,0,,0,,0,,0,,,,,
+ERCOT,8_refinery,ERCOT × 8_refinery,3,0,0,0,,0,,0,,0,,0,,,,,
+ISO-NE,10_auto_heavy_mfg,ISO-NE × 10_auto_heavy_mfg,1,0,0,0,,0,,0,,0,,0,,,,,
+ISO-NE,1_coal_plant,ISO-NE × 1_coal_plant,4,4,0,4,1041.1,4,459.2,4,517.6,0,,0,,,1041.1,459.2,
+ISO-NE,4_gas_oil_plant,ISO-NE × 4_gas_oil_plant,18,18,0,18,7111.5,18,0.0,18,1407.5,0,,0,,,7111.5,,
+ISO-NE,5_nuclear_plant,ISO-NE × 5_nuclear_plant,2,2,0,2,1233.4,2,0.0,2,0.0,0,,0,,,1233.4,,
+ISO-NE,6_pulp_paper_mill,ISO-NE × 6_pulp_paper_mill,5,0,0,0,,0,,0,,0,,0,,,,,
+MISO,10_auto_heavy_mfg,MISO × 10_auto_heavy_mfg,14,0,0,0,,0,,0,,0,,0,,,,,
+MISO,1_coal_plant,MISO × 1_coal_plant,74,74,0,74,27721.0,74,11017.9,74,26508.2,4,1878.8,0,,,27721.0,5844.6,
+MISO,2_aluminum_smelter,MISO × 2_aluminum_smelter,2,1,0,0,,0,,0,,0,,0,,,,,482.0
+MISO,3_steel_mill,MISO × 3_steel_mill,6,0,0,0,,0,,0,,0,,0,,,,,
+MISO,4_gas_oil_plant,MISO × 4_gas_oil_plant,77,77,0,77,21881.7,77,5205.3,77,13469.3,0,,0,,,21881.7,771.0,
+MISO,5_nuclear_plant,MISO × 5_nuclear_plant,2,2,0,2,1239.6,2,0.0,2,0.0,0,,0,,,1239.6,,
+MISO,6_pulp_paper_mill,MISO × 6_pulp_paper_mill,13,0,0,0,,0,,0,,0,,0,,,,,
+MISO,7_chemical_chlor_alkali,MISO × 7_chemical_chlor_alkali,5,0,0,0,,0,,0,,0,,0,,,,,
+MISO,8_refinery,MISO × 8_refinery,2,0,0,0,,0,,0,,0,,0,,,,,
+NYISO,10_auto_heavy_mfg,NYISO × 10_auto_heavy_mfg,3,0,0,0,,0,,0,,0,,0,,,,,
+NYISO,1_coal_plant,NYISO × 1_coal_plant,10,10,0,10,3439.1,10,0.0,10,274.8,0,,0,,,3439.1,,
+NYISO,3_steel_mill,NYISO × 3_steel_mill,1,0,0,0,,0,,0,,0,,0,,,,,
+NYISO,4_gas_oil_plant,NYISO × 4_gas_oil_plant,12,12,0,12,3737.6,12,0.0,12,5887.1,0,,0,,,3737.6,,
+NYISO,5_nuclear_plant,NYISO × 5_nuclear_plant,2,2,0,2,2311.0,2,0.0,2,0.0,0,,0,,,2311.0,,
+NYISO,8_refinery,NYISO × 8_refinery,1,0,0,0,,0,,0,,0,,0,,,,,
+Non-RTO,10_auto_heavy_mfg,Non-RTO × 10_auto_heavy_mfg,12,0,0,0,,0,,0,,0,,0,,,,,
+Non-RTO,1_coal_plant,Non-RTO × 1_coal_plant,77,77,0,77,45736.4,77,10998.2,77,55997.5,8,6474.6,0,,,45736.4,8517.3,
+Non-RTO,2_aluminum_smelter,Non-RTO × 2_aluminum_smelter,2,0,0,0,,0,,0,,0,,0,,,,,
+Non-RTO,4_gas_oil_plant,Non-RTO × 4_gas_oil_plant,84,84,0,84,26003.6,84,1358.5,84,42640.3,1,112.8,0,,,26003.6,730.4,
+Non-RTO,6_pulp_paper_mill,Non-RTO × 6_pulp_paper_mill,8,0,0,0,,0,,0,,0,,0,,,,,
+Non-RTO,7_chemical_chlor_alkali,Non-RTO × 7_chemical_chlor_alkali,5,0,0,0,,0,,0,,0,,0,,,,,
+Non-RTO,8_refinery,Non-RTO × 8_refinery,5,0,0,0,,0,,0,,0,,0,,,,,
+Non-RTO,9_cement_plant,Non-RTO × 9_cement_plant,3,0,0,0,,0,,0,,0,,0,,,,,
+PJM,10_auto_heavy_mfg,PJM × 10_auto_heavy_mfg,10,0,0,0,,0,,0,,0,,0,,,,,
+PJM,1_coal_plant,PJM × 1_coal_plant,74,74,0,74,44900.3,74,7196.2,74,12350.9,2,5396.0,0,,,44900.3,5939.2,
+PJM,3_steel_mill,PJM × 3_steel_mill,10,0,0,0,,0,,0,,0,,0,,,,,
+PJM,4_gas_oil_plant,PJM × 4_gas_oil_plant,59,59,0,59,17691.0,59,985.9,59,9011.5,0,,0,,,17691.0,212.2,
+PJM,5_nuclear_plant,PJM × 5_nuclear_plant,1,1,0,1,550.0,1,0.0,1,0.0,0,,0,,,550.0,,
+PJM,6_pulp_paper_mill,PJM × 6_pulp_paper_mill,12,0,0,0,,0,,0,,0,,0,,,,,
+PJM,7_chemical_chlor_alkali,PJM × 7_chemical_chlor_alkali,1,0,0,0,,0,,0,,0,,0,,,,,
+PJM,8_refinery,PJM × 8_refinery,2,0,0,0,,0,,0,,0,,0,,,,,
+PJM,9_cement_plant,PJM × 9_cement_plant,2,0,0,0,,0,,0,,0,,0,,,,,
+SPP,10_auto_heavy_mfg,SPP × 10_auto_heavy_mfg,5,0,0,0,,0,,0,,0,,0,,,,,
+SPP,18_wind_congested,SPP × 18_wind_congested,34,34,0,0,,0,,34,6109.1,34,0.0,0,,6109.1,,,
+SPP,1_coal_plant,SPP × 1_coal_plant,12,12,0,12,4874.5,12,1855.8,12,7875.1,1,31.0,0,,,4874.5,1855.8,
+SPP,4_gas_oil_plant,SPP × 4_gas_oil_plant,34,34,0,34,4693.5,34,1668.7,34,8300.1,2,923.0,0,,,4693.5,1181.9,
+SPP,5_nuclear_plant,SPP × 5_nuclear_plant,1,1,0,1,502.0,1,0.0,1,0.0,0,,0,,,502.0,,
+SPP,7_chemical_chlor_alkali,SPP × 7_chemical_chlor_alkali,2,0,0,0,,0,,0,,0,,0,,,,,
+SPP,8_refinery,SPP × 8_refinery,1,0,0,0,,0,,0,,0,,0,,,,,
+SPP,9_cement_plant,SPP × 9_cement_plant,1,0,0,0,,0,,0,,0,,0,,,,,
+Unmapped,10_auto_heavy_mfg,Unmapped × 10_auto_heavy_mfg,1,0,0,0,,0,,0,,0,,0,,,,,
+Unmapped,1_coal_plant,Unmapped × 1_coal_plant,15,15,0,15,3370.7,15,0.0,15,0.0,0,,0,,,3370.7,,
+Unmapped,4_gas_oil_plant,Unmapped × 4_gas_oil_plant,61,61,0,61,13889.0,61,0.0,61,1033.9,0,,0,,,13889.0,,
+Unmapped,8_refinery,Unmapped × 8_refinery,1,0,0,0,,0,,0,,0,,0,,,,,
+Unmapped,9_cement_plant,Unmapped × 9_cement_plant,1,0,0,0,,0,,0,,0,,0,,,,,

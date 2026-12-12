@@ -1,0 +1,10 @@
+zone,group,sites,capacity_mw_best_known_sites,mw__operating_nameplate,mw__planned_retirement_nameplate,mw__retired_plant_nameplate,mw_unknown_basis_sites,retired_mw_known_sites,mw__retired_nameplate,retiring_mw_2026_2030_known_sites,mw__planned_retirement_nameplate_2026_2030,operating_mw_remaining_known_sites,mw__operating_nameplate_remaining,planned_new_mw_same_plant_known_sites,mw__planned_new_nameplate,verified_load_mw_known_sites,mw__verified_load_service,mw__psc_filing
+CAISO,CAISO,66,55,4866.5,1612.0,19129.5,0,31,19129.5,31,2945.0,55,11424.1,25,43.3,0,,
+ERCOT,ERCOT,124,116,12605.3,1458.0,23792.1,0,50,23792.1,50,1458.0,116,25819.9,66,40.0,0,,
+ISO-NE,ISO-NE,30,24,,459.2,9386.0,0,24,9386.0,24,459.2,24,1925.1,0,,0,,
+MISO,MISO,195,154,,6615.6,50842.3,0,153,50842.3,153,16223.2,153,39977.5,4,1878.8,0,,482.0
+NYISO,NYISO,29,24,,,9487.7,0,24,9487.7,24,0.0,24,6161.9,0,,0,,
+Non-RTO,Non-RTO,196,161,,9247.7,71740.0,0,161,71740.0,161,12356.7,161,98637.8,9,6587.4,0,,
+PJM,PJM,171,134,,6151.4,63141.3,0,134,63141.3,134,8182.1,134,21362.4,2,5396.0,0,,
+SPP,SPP,90,81,6109.1,3037.7,10070.0,0,47,10070.0,47,3524.5,81,22284.3,37,954.0,0,,
+Unmapped,Unmapped,79,76,,,17259.7,0,76,17259.7,76,0.0,76,1033.9,0,,0,,

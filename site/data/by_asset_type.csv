@@ -1,0 +1,13 @@
+asset_type,group,sites,capacity_mw_best_known_sites,mw_unknown_basis_sites,retired_mw_known_sites,mw__retired_nameplate,retiring_mw_2026_2030_known_sites,mw__planned_retirement_nameplate_2026_2030,operating_mw_remaining_known_sites,mw__operating_nameplate_remaining,planned_new_mw_same_plant_known_sites,mw__planned_new_nameplate,verified_load_mw_known_sites,mw__verified_load_service,mw__operating_nameplate,mw__planned_retirement_nameplate,mw__retired_plant_nameplate,mw__psc_filing
+10_auto_heavy_mfg,10_auto_heavy_mfg,50,0,0,0,,0,,0,,0,,0,,,,,
+18_wind_congested,18_wind_congested,76,76,0,0,,0,,76,14112.7,76,0.0,0,,14112.7,,,
+19_solar_curtailed,19_solar_curtailed,48,48,0,0,,0,,48,9468.2,48,40.0,0,,9468.2,,,
+1_coal_plant,1_coal_plant,276,276,0,276,139054.7,276,32093.3,276,105012.6,15,13780.4,0,,,23182.1,139054.7,
+2_aluminum_smelter,2_aluminum_smelter,5,1,0,0,,0,,0,,0,,0,,,,,482.0
+3_steel_mill,3_steel_mill,18,0,0,0,,0,,0,,0,,0,,,,,
+4_gas_oil_plant,4_gas_oil_plant,415,415,0,415,127703.9,415,13055.4,415,100033.4,4,1079.1,0,,,5399.5,127703.9,
+5_nuclear_plant,5_nuclear_plant,9,9,0,9,8090.0,9,0.0,9,0.0,0,,0,,,,8090.0,
+6_pulp_paper_mill,6_pulp_paper_mill,40,0,0,0,,0,,0,,0,,0,,,,,
+7_chemical_chlor_alkali,7_chemical_chlor_alkali,15,0,0,0,,0,,0,,0,,0,,,,,
+8_refinery,8_refinery,19,0,0,0,,0,,0,,0,,0,,,,,
+9_cement_plant,9_cement_plant,9,0,0,0,,0,,0,,0,,0,,,,,

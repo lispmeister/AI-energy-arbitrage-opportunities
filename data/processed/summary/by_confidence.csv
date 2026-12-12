@@ -1,5 +1,5 @@
-confidence,sites,sites_with_mw,mw
-B,398,398,171099.0
-C,302,302,134014.0
-D,279,124,23595.0
-A,1,1,482.0
+confidence,group,sites,capacity_mw_best_known_sites,mw__psc_filing,mw_unknown_basis_sites,retired_mw_known_sites,mw__retired_nameplate,retiring_mw_2026_2030_known_sites,mw__planned_retirement_nameplate_2026_2030,operating_mw_remaining_known_sites,mw__operating_nameplate_remaining,planned_new_mw_same_plant_known_sites,mw__planned_new_nameplate,verified_load_mw_known_sites,mw__verified_load_service,mw__retired_plant_nameplate,mw__planned_retirement_nameplate,mw__operating_nameplate
+A,A,1,1,482.0,0,0,,0,,0,,0,,0,,,,
+B,B,396,396,,0,396,170682.9,396,0.0,396,0.0,2,4546.0,0,,170682.9,,
+C,C,304,304,,0,304,104165.7,304,45148.7,304,205046.0,17,10313.5,0,,104165.7,28581.6,
+D,D,279,124,,0,0,,0,,124,23580.9,124,40.0,0,,,,23580.9

@@ -1,0 +1,38 @@
+{
+  "input_revision": "4cabcb1e4006603321c91dbde98c318dd7bb2e4bc981db6417d9d4317d932f11",
+  "inputs": {
+    "data/curated/curation_register.csv": "e06819a8293d32975358def62686cfab82d2c6f4b2d0c072105ae0f3f8ddc3ae",
+    "data/curated/deal_checks.csv": "0c26875b48eca65f0c9e50aa410cb37aaef84ac84ff0bdb3aad734018e2a2404",
+    "data/curated/physical_site_crosswalk.csv": "fbe7791b031c0b2e49366fcd251ea46f16bab471584f2e868959e0235b56abea",
+    "data/curated/reviews/batch01.csv": "fb81f00c86065bec9b2b473f0f11e7d599ada46e7f1b22e467999c5b72a77776",
+    "data/curated/reviews/batch02.csv": "5c668b629be6f8feace2e865dd5dfc5d418be4d28a2d246114c0137488ef7563",
+    "data/curated/reviews/batch03.csv": "c0ca9a061641b57e494bc47012447b0d2d088e1e474661f48e52db3d2325650d",
+    "data/curated/reviews/batch04.csv": "23f19b7a59c1f399fa5416303cbac290ae42b3614cb14024b0f0698b621249ec",
+    "data/curated/reviews/batch05.csv": "1992559defb5ac7f1ae6e06efd6eed4085f13d35117815b37205c1636aa1e193",
+    "data/curated/reviews/batch06.csv": "ed394985e2c1d106e96c323b62d950dbb735ec5c6facd2f385f1c4b27cdaace4",
+    "data/curated/reviews/batch07.csv": "5dc033e3f6e0fd9f3fa558a586d96895a8ad2c959af23d0be5c2e55a1eb78cb6",
+    "data/curated/reviews/batch08.csv": "8261783218c9781fc52a99d039a993839d9a2d58a1cc2d4b819799ccb690a854",
+    "data/curated/reviews/batch09.csv": "e978e4ae5a56dff55d7acf5aaadf8f88f6c223c01ec0d69c5abdb887b408fd52",
+    "data/curated/reviews/batch10.csv": "f4bcbe04b60bf2f3cbecaec3085a74926a511dc26a1ba525edc66c95ea20ab2a",
+    "data/curated/reviews/featured.csv": "06e6b1580da94996c351cb48de266ba6ceaa53e1694b3aff8c28bc93776be7c9",
+    "data/curated/site_facts.csv": "55d4198a22f46e9ffffe049ce68332a9fe5056b0056a7e191ec103c74ec21d26",
+    "data/raw/MANIFEST.csv": "1b54f1704dd1786ff8809ab69246c60521c8c2842164211771dcda0786248e81",
+    "scripts/01_download_eia.py": "16a99114e19f4d45326321e975e38db73debaa6791335c4368c5e3c324818397",
+    "scripts/02_download_ghgrp.py": "3a199346d08e1ec28899c8a0c0662a0f75895257b0de5df24dd8d83b36084e23",
+    "scripts/03_download_hifld.py": "a204811fdd08a77380e623afda85026ef2b008a4d957bd31f722475076a24d61",
+    "scripts/04_verify_lines.py": "192cd9a2f2d0732aef0ea7ae6af4be5d9018ef182aa8d1076eff68d55b708a34",
+    "scripts/10_build_sites.py": "de61a27a955d5afe4385875f8d5ad331cfc828bb55b56f9c1507a1c15cf9f813",
+    "scripts/common.py": "ac5e10d765821e242fec809bf5bcc00eb8e496304ac9fde07e52ce8bf21cd922",
+    "scripts/grid.py": "a2d76be0f10f001405d25391cb30972dea08b573b17c58069b2de07e88e9d478",
+    "scripts/record_helpers.py": "7c13c58c1fd73553a684b9e08bb48191ad5d15f4710602817abec012d8505bc3",
+    "scripts/revisions.py": "5296c3261b9cee4db11116e7463697e89c8f2081a28bbcef8d1fbead697274b5"
+  },
+  "output_revision": "233ba144a4e1abe61d4434b3b3e7ab300364ce4297cec8c7e1dfa2946a533cd9",
+  "outputs": {
+    "data/processed/provenance.csv": "7f7804215216f92cc4f39ca2151e8f4b1b6750fe371f159e4f90138956a14291",
+    "data/processed/sites.csv": "f816ffedfd34af051f5cf23dccbfe419c71c3e358e91c48f10555904caced9c2",
+    "data/processed/sites.geojson": "d304d1d542030d3cd32e81176ea02e580224118eb12b38e6b48d693f1896cc95"
+  },
+  "schema_version": "stage10-snapshot-v1",
+  "snapshot_revision": "e862e0c84385a62ac72323257836e83bc9a1ddaa368ef96b52263ad9cfe85e92"
+}
