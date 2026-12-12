@@ -36,6 +36,8 @@ scripts/
   03_download_hifld.py    HIFLD transmission lines and substation copies via ArcGIS REST (paged, ~1 request/s)
   10_build_sites.py       builds the v0 site dataset, grid joins, grades, provenance
   20_summarize.py         summary stats, top candidates, 500 MW bundle search
+  30_build_site_data.py   slims data/processed into site/data/ for the static site
+site/                     static GitHub Pages site (index.html, assets/, vendor/, data/)
 data/
   raw/MANIFEST.csv        one row per download
   raw/usgs_mcs2026_aluminum.pdf   USGS Mineral Commodity Summaries 2026, aluminum chapter
@@ -124,6 +126,21 @@ The USGS aluminum PDF is committed. The download scripts skip files that already
   - `bundles_500mw.csv`;
   - `zone_totals_retired_full.csv`;
   - `stats.json`.
+
+## Static site (GitHub Pages)
+
+`site/` holds a static, no-build website: hero numbers, an interactive map with filters, five charts, the 500 MW bundles, a sortable top-candidates table, method notes and sources. It uses vendored Leaflet and Chart.js (`site/vendor/`) and draws state outlines only, so it loads no third-party map tiles.
+
+Rebuild the data files and preview locally:
+
+```bash
+./venv/bin/python scripts/30_build_site_data.py   # data/processed -> site/data/ (JSON, plus CSV/GeoJSON downloads)
+cd site && python3 -m http.server 8000            # open http://localhost:8000
+```
+
+Rerun `30_build_site_data.py` after `10_build_sites.py` and `20_summarize.py`, and commit the changed files in `site/data/`.
+
+Deployment: `docs/pages.yml.example` is a ready workflow that publishes `site/` with the official Pages actions. It is stored as an example because pushing anything under `.github/workflows/` needs a GitHub token with the `workflow` scope. To activate it, run `gh auth refresh -s workflow`, then `mkdir -p .github/workflows && git mv docs/pages.yml.example .github/workflows/pages.yml` and push (or paste it in through the GitHub web UI). It runs manually (Actions tab, "Run workflow") until Pages is enabled for the repo (Settings > Pages > Source: GitHub Actions). Pages sites are public even when the repository is private, and private-repo Pages needs a paid GitHub plan, so confirm that publishing the data is intended first.
 
 ## Known limitations
 
