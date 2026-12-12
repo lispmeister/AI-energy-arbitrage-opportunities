@@ -1,0 +1,213 @@
+{
+ "total_sites": 980,
+ "sites_with_mw": 825,
+ "total_mw": 329190,
+ "by_grade": [
+  {
+   "confidence": "B",
+   "sites": 398,
+   "sites_with_mw": 398,
+   "mw": 171099.0
+  },
+  {
+   "confidence": "C",
+   "sites": 302,
+   "sites_with_mw": 302,
+   "mw": 134014.0
+  },
+  {
+   "confidence": "D",
+   "sites": 279,
+   "sites_with_mw": 124,
+   "mw": 23595.0
+  },
+  {
+   "confidence": "A",
+   "sites": 1,
+   "sites_with_mw": 1,
+   "mw": 482.0
+  }
+ ],
+ "by_asset_type": [
+  {
+   "asset_type": "1_coal_plant",
+   "sites": 292,
+   "sites_with_mw": 292,
+   "mw": 175600.0
+  },
+  {
+   "asset_type": "4_gas_oil_plant",
+   "sites": 399,
+   "sites_with_mw": 399,
+   "mw": 121423.0
+  },
+  {
+   "asset_type": "18_wind_congested",
+   "sites": 76,
+   "sites_with_mw": 76,
+   "mw": 14127.0
+  },
+  {
+   "asset_type": "19_solar_curtailed",
+   "sites": 48,
+   "sites_with_mw": 48,
+   "mw": 9468.0
+  },
+  {
+   "asset_type": "5_nuclear_plant",
+   "sites": 9,
+   "sites_with_mw": 9,
+   "mw": 8090.0
+  },
+  {
+   "asset_type": "2_aluminum_smelter",
+   "sites": 5,
+   "sites_with_mw": 1,
+   "mw": 482.0
+  },
+  {
+   "asset_type": "10_auto_heavy_mfg",
+   "sites": 50,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  },
+  {
+   "asset_type": "3_steel_mill",
+   "sites": 18,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  },
+  {
+   "asset_type": "6_pulp_paper_mill",
+   "sites": 40,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  },
+  {
+   "asset_type": "7_chemical_chlor_alkali",
+   "sites": 15,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  },
+  {
+   "asset_type": "8_refinery",
+   "sites": 19,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  },
+  {
+   "asset_type": "9_cement_plant",
+   "sites": 9,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  }
+ ],
+ "by_iso": [
+  {
+   "iso_rto": "Non-RTO",
+   "sites": 193,
+   "sites_with_mw": 161,
+   "mw": 81071.0
+  },
+  {
+   "iso_rto": "PJM",
+   "sites": 168,
+   "sites_with_mw": 134,
+   "mw": 69293.0
+  },
+  {
+   "iso_rto": "MISO",
+   "sites": 194,
+   "sites_with_mw": 154,
+   "mw": 59540.0
+  },
+  {
+   "iso_rto": "ERCOT",
+   "sites": 122,
+   "sites_with_mw": 116,
+   "mw": 37869.0
+  },
+  {
+   "iso_rto": "CAISO",
+   "sites": 66,
+   "sites_with_mw": 55,
+   "mw": 25608.0
+  },
+  {
+   "iso_rto": "SPP",
+   "sites": 89,
+   "sites_with_mw": 81,
+   "mw": 19217.0
+  },
+  {
+   "iso_rto": "ISO-NE",
+   "sites": 30,
+   "sites_with_mw": 24,
+   "mw": 9845.0
+  },
+  {
+   "iso_rto": "NYISO",
+   "sites": 29,
+   "sites_with_mw": 24,
+   "mw": 9488.0
+  }
+ ],
+ "by_status": [
+  {
+   "status": "retired_full",
+   "sites": 421,
+   "sites_with_mw": 421,
+   "mw": 177356.0
+  },
+  {
+   "status": "retired_partial",
+   "sites": 231,
+   "sites_with_mw": 231,
+   "mw": 97403.0
+  },
+  {
+   "status": "retiring_planned",
+   "sites": 48,
+   "sites_with_mw": 48,
+   "mw": 30354.0
+  },
+  {
+   "status": "operating_low_cf_proxy",
+   "sites": 124,
+   "sites_with_mw": 124,
+   "mw": 23595.0
+  },
+  {
+   "status": "acquired_in_redevelopment",
+   "sites": 1,
+   "sites_with_mw": 1,
+   "mw": 482.0
+  },
+  {
+   "status": "idled_per_usgs",
+   "sites": 1,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  },
+  {
+   "status": "closure_signal_stopped_reporting",
+   "sites": 154,
+   "sites_with_mw": 0,
+   "mw": 0.0
+  }
+ ],
+ "firm_pool_sites": 469,
+ "firm_pool_mw": 207710,
+ "retired_full_clean_sites": 419,
+ "retired_full_clean_mw": 175004,
+ "singles_ge_500": 119,
+ "singles_ge_100": 312,
+ "small_bundle_zones": [
+  "PJM",
+  "SPP",
+  "MISO",
+  "ISO-NE",
+  "BA:FPC"
+ ],
+ "repower_signal_sites": 6
+}

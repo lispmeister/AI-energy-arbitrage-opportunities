@@ -1,0 +1,13 @@
+asset_type,sites,sites_with_mw,mw
+1_coal_plant,292,292,175600.0
+4_gas_oil_plant,399,399,121423.0
+18_wind_congested,76,76,14127.0
+19_solar_curtailed,48,48,9468.0
+5_nuclear_plant,9,9,8090.0
+2_aluminum_smelter,5,1,482.0
+10_auto_heavy_mfg,50,0,0.0
+3_steel_mill,18,0,0.0
+6_pulp_paper_mill,40,0,0.0
+7_chemical_chlor_alkali,15,0,0.0
+8_refinery,19,0,0.0
+9_cement_plant,9,0,0.0
