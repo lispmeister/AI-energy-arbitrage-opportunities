@@ -1,0 +1,36 @@
+bundle,zone,anchor,anchor_state,n_sites,total_mw,grades,max_spread_km,sites,site_ids
+"small sites (50-300 MW), no repower signal",PJM,Chambers Cogeneration LP,NJ,2,542,BB,102,"Chambers Cogeneration LP (NJ, 285 MW, B); Riverside (MD) (MD, 257 MW, B)",EIA-10566;EIA-1559
+"small sites (50-300 MW), no repower signal",SPP,Tecumseh Energy Center,KS,3,632,BBB,107,"Tecumseh Energy Center (KS, 290 MW, B); Blue Valley (MO, 176 MW, B); Kaw (KS, 166 MW, B)",EIA-1252;EIA-2132;EIA-1294
+"small sites (50-300 MW), no repower signal",MISO,Conners Creek,MI,3,687,BBB,104,"Conners Creek (MI, 275 MW, B); Thetford (MI, 222 MW, B); Mistersky (MI, 189 MW, B)",EIA-1726;EIA-1719;EIA-1822
+"small sites (50-300 MW), no repower signal",ISO-NE,South Meadow,CT,4,522,BBBB,148,"South Meadow (CT, 167 MW, B); Tanner Street Generation (MA, 150 MW, B); Mount Tom (MA, 136 MW, B); Pawtucket Power Associates (RI, 69 MW, B)",EIA-563;EIA-54586;EIA-1606;EIA-54056
+"small sites (50-300 MW), no repower signal",BA:FPC,Quantum Lake Power LP,FL,4,538,BBBB,140,"G E Turner (FL, 181 MW, B); Higgins (FL, 153 MW, B); Quantum Lake Power LP (FL, 134 MW, B); Central Energy Plant (FL, 70 MW, B)",EIA-629;EIA-630;EIA-54423;EIA-7294
+"any size, no repower signal",ISO-NE,Mystic Generating Station,MA,1,2844,B,0,"Mystic Generating Station (MA, 2844 MW, B)",EIA-1588
+"any size, no repower signal",PJM,FirstEnergy Bruce Mansfield,PA,1,2741,B,0,"FirstEnergy Bruce Mansfield (PA, 2741 MW, B)",EIA-6094
+"any size, no repower signal",PJM,J M Stuart,OH,1,2452,B,0,"J M Stuart (OH, 2452 MW, B)",EIA-2850
+"any size, no repower signal",BA:SRP,Navajo,AZ,1,2409,B,0,"Navajo (AZ, 2409 MW, B)",EIA-4941
+"any size, no repower signal",ERCOT,P H Robinson,TX,1,2314,B,0,"P H Robinson (TX, 2314 MW, B)",EIA-3466
+"any size, no repower signal",CAISO,Pittsburg Power,CA,1,2258,B,0,"Pittsburg Power (CA, 2258 MW, B)",EIA-271
+"any size, no repower signal",CAISO,San Onofre Nuclear Generating Station,CA,1,2254,B,0,"San Onofre Nuclear Generating Station (CA, 2254 MW, B)",EIA-360
+"any size, no repower signal",MISO,Willow Glen,LA,1,2178,B,0,"Willow Glen (LA, 2178 MW, B)",EIA-1394
+"any size, no repower signal",ERCOT,Monticello,TX,1,1980,B,0,"Monticello (TX, 1980 MW, B)",EIA-6147
+"any size, no repower signal",BA:TVA,Widows Creek,AL,1,1969,B,0,"Widows Creek (AL, 1969 MW, B)",EIA-50
+"any size, no repower signal",BA:SOCO,Wansley,GA,1,1957,B,0,"Wansley (GA, 1957 MW, B)",EIA-6052
+"any size, no repower signal",BA:PNM,San Juan,NM,1,1848,B,0,"San Juan (NM, 1848 MW, B)",EIA-2451
+"any size, no repower signal",BA:SOCO,Harllee Branch,GA,1,1746,B,0,"Harllee Branch (GA, 1746 MW, B)",EIA-709
+"any size, no repower signal",CAISO,Mohave,NV,1,1636,B,0,"Mohave (NV, 1636 MW, B)",EIA-2341
+"any size, no repower signal",PJM,Muskingum River,OH,1,2468,B,137,"W H Sammis (OH, 2468 MW, B)",EIA-2866
+"any size, no repower signal",BA:SOCO,Gorgas,AL,1,1417,B,0,"Gorgas (AL, 1417 MW, B)",EIA-8
+"any size, no repower signal",BA:JEA,St Johns River Power Park,FL,1,1358,B,0,"St Johns River Power Park (FL, 1358 MW, B)",EIA-207
+"any size, no repower signal",MISO,Baxter Wilson,MS,1,1328,B,0,"Baxter Wilson (MS, 1328 MW, B)",EIA-2050
+"any size, no repower signal",PJM,Joliet 29,IL,1,1320,B,0,"Joliet 29 (IL, 1320 MW, B)",EIA-384
+"any size, no repower signal",NYISO,Indian Point 2,NY,1,1299,B,0,"Indian Point 2 (NY, 1299 MW, B)",EIA-2497
+"any size, no repower signal",PJM,Yorktown,VA,1,1257,B,0,"Yorktown (VA, 1257 MW, B)",EIA-3809
+"any size, no repower signal",MISO,Rush Island,MO,1,1242,B,0,"Rush Island (MO, 1242 MW, B)",EIA-6155
+"any size, no repower signal",MISO,Pleasant Prairie,WI,1,1235,B,0,"Pleasant Prairie (WI, 1235 MW, B)",EIA-6170
+"any size, no repower signal",PJM,PSEG Hudson Generating Station,NJ,1,1230,B,0,"PSEG Hudson Generating Station (NJ, 1230 MW, B)",EIA-2403
+"any size, no repower signal",ERCOT,Big Brown,TX,1,1187,B,0,"Big Brown (TX, 1187 MW, B)",EIA-3497
+"any size, no repower signal",BA:DUK,G G Allen,NC,1,1148,B,0,"G G Allen (NC, 1148 MW, B)",EIA-2718
+"any size, no repower signal",BA:AZPS,Cholla,AZ,1,1129,B,0,"Cholla (AZ, 1129 MW, B)",EIA-113
+"any size, no repower signal",PJM,Philip Sporn,WV,1,2175,B,135,"Conesville (OH, 2175 MW, B)",EIA-2840
+"any size, no repower signal",BA:GLHB,Joppa Steam,IL,1,1100,B,0,"Joppa Steam (IL, 1100 MW, B)",EIA-887
+"any size, no repower signal",CAISO,Dynegy Morro Bay LLC,CA,1,1056,B,0,"Dynegy Morro Bay LLC (CA, 1056 MW, B)",EIA-259
