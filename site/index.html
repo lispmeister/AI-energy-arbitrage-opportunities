@@ -3,215 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stranded energy sites for AI data centers: market sweep v0</title>
-<meta name="description" content="Low-resolution survey of 980 retired power plants, closed heavy industry and curtailed renewables in the US that could become powered land for AI data centers.">
+<title>Stranded energy sites | Market sweep v0</title>
+<meta name="description" content="A transparent, low-resolution inventory of US energy and industrial sites for further review as potential data center locations.">
 <meta property="og:title" content="Stranded energy sites: market sweep v0">
-<meta property="og:description" content="980 candidate sites, 329 GW of listed capacity (upper bound), and where 500 MW of powered land could be bundled.">
-<script>
-  (function () {
-    var t = localStorage.getItem("theme");
-    if (!t) t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", t);
-  })();
-</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2712%27 fill=%27%234cc9f0%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%275%27 fill=%27%230b1016%27/%3E%3C/svg%3E">
+<meta property="og:description" content="Browse research leads with capacity measures separated by basis, evidence, and location coverage.">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2712%27 fill=%27%2349d5c1%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="nav">
-  <a class="brand" href="#top"><span class="dot"></span>Stranded energy sites <em>v0</em></a>
-  <nav>
-    <a href="#map-section">Map</a>
-    <a href="#bundles">500 MW bundles</a>
-    <a href="#charts">Charts</a>
-    <a href="#top-candidates">Top candidates</a>
-    <a href="#method">Method</a>
-    <a href="#sources">Sources</a>
+  <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">⌁</span><span>FIELDNOTE <small>ENERGY SITES / V0</small></span></a>
+  <button id="menu-toggle" class="icon-btn menu-toggle" aria-expanded="false" aria-controls="site-nav"><span class="sr-only">Open navigation menu</span><span aria-hidden="true">☰</span></button>
+  <nav id="site-nav" aria-label="Main navigation">
+    <a href="#explorer">Explorer</a><a href="#bundles">Bundle examples</a><a href="#charts">Capacity views</a><a href="#records">Records</a><a href="#method">Method</a>
   </nav>
-  <button id="theme-toggle" class="btn ghost" aria-label="Toggle light or dark theme">Theme</button>
+  <button id="theme-toggle" class="btn ghost" type="button" aria-label="Switch color theme">Theme</button>
 </header>
 
-<main id="top">
-<section class="hero">
-  <canvas id="hero-canvas" aria-hidden="true"></canvas>
+<main id="main">
+<div id="data-error" class="inline-notice" role="alert" hidden></div>
+<section class="hero" id="top">
+  <div class="hero-grid" aria-hidden="true"></div>
   <div class="hero-inner">
-    <p class="eyebrow">AI energy arbitrage opportunities · initial market sweep</p>
-    <h1>Where the stranded power sits in the US</h1>
-    <p class="lede">A first look at retired power plants, closed heavy industry and curtailed renewables that could become powered land for AI data centers. The goal: buy or bundle <strong>500 MW or more</strong>.</p>
-    <div class="stats" id="hero-stats"></div>
-    <div class="grades" id="hero-grades"></div>
-    <div class="disclaimer" role="note">
-      <strong>v0, low resolution.</strong> MW figures are retired generator nameplate from public data: an <strong>upper bound</strong> on historic transmission capability, not load a utility will deliver today. Sale and redevelopment status is unchecked (except one site), so many large sites may already be taken. Treat this as the shape of the market, not a shopping list.
-    </div>
+    <p class="eyebrow"><span class="status-dot"></span> Initial market sweep <span class="eyebrow-rule"></span> Evidence-led research leads</p>
+    <h1>Find the places<br><em>power used to flow.</em></h1>
+    <p class="lede">A first-pass inventory of retired or retiring generation and heavy-industry sites, plus low-output renewable leads. Each record needs its own parcel, deal, and utility load-service review.</p>
+    <div class="hero-stats" id="hero-stats" aria-label="Dataset coverage"></div>
+    <div class="capacity-strip" id="capacity-strip" aria-label="Capacity totals separated by basis"></div>
+    <div class="hero-caveat"><span aria-hidden="true">i</span><p><strong>Research leads, not available powered land.</strong> Nameplate and historical retirement figures do not establish current infrastructure, site control, or load service. Unknown values stay unknown.</p></div>
   </div>
 </section>
 
-<section id="map-section" class="block">
-  <div class="block-head">
-    <h2>Site explorer</h2>
-    <p>Circle size shows MW; hollow circles have no MW figure in bulk data. Click a site for its details, sources and confidence.</p>
+<section id="explorer" class="section explorer-section">
+  <div class="section-heading">
+    <div><p class="kicker">01 / Explore</p><h2>Search the site inventory</h2></div>
+    <p>Every record remains available in the results list. Map pins require valid coordinates; unlocated records remain searchable and downloadable.</p>
   </div>
-  <div class="explorer">
-    <aside class="filters" id="filters">
-      <div class="f-group">
-        <div class="f-title">Color by</div>
-        <div class="seg" id="colorby">
-          <button data-v="type" class="on">Asset type</button>
-          <button data-v="grade">Grade</button>
-        </div>
-      </div>
-      <div class="f-group"><div class="f-title">Asset type</div><div class="chips" id="f-type"></div></div>
-      <div class="f-group"><div class="f-title">Confidence grade</div><div class="chips" id="f-grade"></div></div>
-      <div class="f-group"><div class="f-title">Status</div><div class="chips" id="f-status"></div></div>
-      <div class="f-group"><div class="f-title">ISO / RTO</div><div class="chips" id="f-iso"></div></div>
-      <div class="f-group">
-        <div class="f-title">State</div>
-        <select id="f-state"></select>
-      </div>
-      <div class="f-group">
-        <div class="f-title">MW range</div>
-        <div class="range-row">
-          <input type="number" id="f-mwmin" min="0" step="10" value="0" aria-label="Minimum MW">
-          <span>to</span>
-          <input type="number" id="f-mwmax" min="0" step="10" placeholder="no max" aria-label="Maximum MW">
-        </div>
-        <label class="check"><input type="checkbox" id="f-nomw" checked> Include sites with no MW figure</label>
-      </div>
-      <div class="f-group">
-        <label class="check"><input type="checkbox" id="f-bundles"> Highlight the five 500 MW bundles</label>
-      </div>
-      <button class="btn" id="f-reset">Reset filters</button>
+  <div class="explorer-shell">
+    <aside class="filters" aria-label="Site filters">
+      <div class="filter-heading"><div><span class="kicker">Narrow the view</span><h3>Filters</h3></div><button id="f-reset" class="text-button" type="button">Reset all</button></div>
+      <div class="filter-group"><h4>Record view</h4><div class="seg" id="cohort-view" role="group" aria-label="Record view"></div></div>
+      <div class="filter-group"><h4>Map color</h4><div class="seg" id="colorby" role="group" aria-label="Map color mode"><button type="button" data-v="type" aria-pressed="true">Asset type</button><button type="button" data-v="grade" aria-pressed="false">Confidence</button></div></div>
+      <div class="filter-group"><h4>Asset type</h4><div class="chips" id="f-type"></div></div>
+      <div class="filter-group"><h4>Confidence grade</h4><div class="chips" id="f-grade"></div></div>
+      <div class="filter-group"><h4>Status</h4><div class="chips" id="f-status"></div></div>
+      <div class="filter-group"><h4>ISO / RTO</h4><div class="chips" id="f-iso"></div></div>
+      <div class="filter-group"><label for="f-state">State or territory</label><select id="f-state"><option value="all">All states and territories</option></select></div>
+      <div class="filter-group"><label for="f-basis">Capacity filter · measure</label><select id="f-basis"><option value="retired">Retired nameplate</option><option value="scheduled">Scheduled retirement 2026–2030</option><option value="operating">Remaining operating nameplate</option><option value="new">Planned new nameplate</option><option value="load">Verified load service</option><option value="best">Record’s best available measure</option></select><div class="range-row"><input type="number" id="f-mwmin" min="0" step="10" value="0" aria-label="Minimum megawatts"><span>to</span><input type="number" id="f-mwmax" min="0" step="10" placeholder="No maximum" aria-label="Maximum megawatts"></div><label class="check"><input type="checkbox" id="f-nomw" checked> Include records without this measure</label></div>
+      <button id="f-clear-bundle" class="btn ghost clear-focus" type="button" hidden>Clear bundle focus</button>
     </aside>
-    <div class="map-wrap">
-      <div id="map" aria-label="Map of candidate sites"></div>
-      <div class="map-bar"><span id="map-count"></span><div class="legend" id="legend"></div></div>
+    <div class="map-column">
+      <div class="map-topline"><div><span class="map-label">LOCATION VIEW</span><strong id="map-count" aria-live="polite">Loading records…</strong></div><div class="map-legend" id="legend" aria-label="Map legend"></div></div>
+      <div class="map-wrap"><div id="map" role="region" aria-label="Map of matching site records"><p class="map-placeholder">Loading map…</p></div><div id="map-error" class="map-error" role="status" hidden></div></div>
+      <p class="map-footnote" id="map-footnote">Markers require validated coordinates. The initial view centers the contiguous US; choose a state or territory to fit its records, including Alaska and Hawaii. Map controls are supplemental; use the filter-linked record list for keyboard exploration.</p>
     </div>
   </div>
+  <div class="results-panel">
+    <div class="results-head"><div><p class="kicker">Matching records</p><h3 id="results-title">All sites</h3></div><label class="search-label" for="site-search">Search name, location, owner, or ID<input type="search" id="site-search" placeholder="Try a site name or state"></label></div>
+    <p class="result-summary" id="result-summary" aria-live="polite"></p>
+    <ol id="site-results" class="site-results" aria-label="Filtered site results"></ol>
+    <button id="results-more" class="btn ghost" type="button">Show more records</button>
+  </div>
 </section>
 
-<section id="bundles" class="block">
-  <div class="block-head">
-    <h2>Paths to 500 MW</h2>
-    <p id="bundle-intro"></p>
-  </div>
-  <div class="bundle-grid" id="bundle-grid"></div>
-  <p class="note">Bundles are what the algorithm can assemble from fully retired plants of up to 300 MW with no repower signal, all within 150 km of an anchor plant in the same ISO/RTO or balancing area. They are illustrations. Each site still needs a sale-status check and its own utility load agreement.</p>
+<section class="section candidate-section" aria-labelledby="candidate-heading">
+  <div class="section-heading"><div><p class="kicker">Candidate shortlists</p><h2 id="candidate-heading">Two cohorts, two capacity measures</h2></div><p>Retired candidates use retired nameplate. Watchlist candidates use scheduled 2026–2030 retirement nameplate. These independent views can overlap and should not be added together.</p></div>
+  <div class="table-toolbar"><div id="candidate-tabs" class="seg" role="group" aria-label="Candidate cohort table"></div><label class="table-search" for="candidate-search">Search shortlist<input id="candidate-search" type="search" placeholder="Name, state, or operator"></label><span id="candidate-count" class="small" aria-live="polite"></span></div>
+  <div class="table-wrap"><table id="candidate-table"><thead><tr id="candidate-head"></tr></thead><tbody id="candidate-body"></tbody></table></div>
+  <button id="candidate-more" class="btn ghost" type="button">Show more candidates</button>
 </section>
 
-<section id="charts" class="block">
-  <div class="block-head">
-    <h2>Where the MW sits</h2>
-    <p>Charts follow the current map filters. Color shows asset family. MW are listed nameplate, an upper bound.</p>
-  </div>
+<section id="bundles" class="section">
+  <div class="section-heading"><div><p class="kicker">02 / Illustrations</p><h2>Illustrative paths to 500 MW</h2></div><p id="bundle-intro">Examples are algorithmic groupings of retired nameplate. They are not additive, available capacity, site-control claims, or load agreements.</p></div>
+  <div class="bundle-toolbar"><span class="data-tag">RETIRED NAMEPLATE BASIS</span><span id="bundle-count" class="small"></span><button id="bundle-clear" class="text-button" type="button" hidden>Exit focused bundle</button></div>
+  <div id="bundle-grid" class="bundle-grid"></div>
+  <p class="note">Each illustration still needs a sale and redevelopment check, parcel review, utility territory confirmation, and separate load-service evidence. Adjacent plant IDs may describe the same physical property; review nearby operating and planned EIA IDs before treating records as distinct sites.</p>
+</section>
+
+<section id="charts" class="section">
+  <div class="section-heading"><div><p class="kicker">03 / Capacity context</p><h2>Keep each measure in its lane</h2></div><p>Charts follow the current filtered records. MW charts identify their capacity basis in the title. Unmapped geography and unknown capacity remain visible.</p></div>
+  <div class="basis-note" id="basis-note"></div>
   <div class="chart-grid">
-    <figure class="chart-card"><figcaption>MW by ISO / RTO</figcaption><div class="chart-box"><canvas id="ch-iso"></canvas></div></figure>
-    <figure class="chart-card"><figcaption>MW by state (top 15)</figcaption><div class="chart-box"><canvas id="ch-state"></canvas></div></figure>
-    <figure class="chart-card"><figcaption>MW by asset type</figcaption><div class="chart-box"><canvas id="ch-type"></canvas></div></figure>
-    <figure class="chart-card"><figcaption>MW by confidence grade</figcaption><div class="chart-box short"><canvas id="ch-grade"></canvas></div><p class="small" id="grade-note"></p></figure>
-    <figure class="chart-card wide"><figcaption>Size distribution: number of sites by MW band</figcaption><div class="chart-box short"><canvas id="ch-size"></canvas></div></figure>
+    <figure class="chart-card"><figcaption>Retired plant nameplate by ISO / RTO</figcaption><div class="chart-box"><canvas id="ch-iso" aria-label="Retired plant nameplate by ISO or RTO"></canvas></div><details class="chart-data"><summary>View chart data as a table</summary><div id="table-iso"></div></details></figure>
+    <figure class="chart-card"><figcaption>Retired plant nameplate by state · top 15 (+ Unmapped where present)</figcaption><div class="chart-box"><canvas id="ch-state" aria-label="Retired plant nameplate by state"></canvas></div><details class="chart-data"><summary>View chart data as a table</summary><div id="table-state"></div></details></figure>
+    <figure class="chart-card"><figcaption>Retired plant nameplate by asset type</figcaption><div class="chart-box"><canvas id="ch-type" aria-label="Retired plant nameplate by asset type"></canvas></div><details class="chart-data"><summary>View chart data as a table</summary><div id="table-type"></div></details></figure>
+    <figure class="chart-card"><figcaption>Retired plant nameplate by confidence grade</figcaption><div class="chart-box short"><canvas id="ch-grade" aria-label="Retired plant nameplate by confidence grade"></canvas></div><details class="chart-data"><summary>View chart data as a table</summary><div id="table-grade"></div></details></figure>
+    <figure class="chart-card wide"><figcaption>Retired nameplate size distribution · site count</figcaption><div class="chart-box short"><canvas id="ch-size" aria-label="Count of retired records by retired nameplate range"></canvas></div><details class="chart-data"><summary>View chart data as a table</summary><div id="table-size"></div></details></figure>
+  </div>
+  <div id="chart-fallback" class="inline-notice" role="status" hidden>Chart rendering is unavailable. The text tables remain available for each view.</div>
+</section>
+
+<section id="records" class="section">
+  <div class="section-heading"><div><p class="kicker">04 / Download</p><h2>Records and source files</h2></div><p>Download the same site inventory and candidate cohorts used here, including unknown and unmapped records.</p></div>
+  <div class="download-grid">
+    <a class="download-card" href="data/sites.csv" download><span class="download-icon">CSV</span><strong>All site records</strong><small>Includes separate capacity fields and eligibility flags</small></a>
+    <a class="download-card" href="data/sites.geojson" download><span class="download-icon">GEO</span><strong>All site geometries</strong><small>Unlocated records use null geometry</small></a>
+    <a class="download-card" href="data/retired_candidates_100mw.csv" download><span class="download-icon">CSV</span><strong>Retired cohort · 100 MW+</strong><small>Retired nameplate measure, unknown values excluded by threshold</small></a>
+    <a class="download-card" href="data/watchlist_100mw.csv" download><span class="download-icon">CSV</span><strong>Watchlist · 100 MW+</strong><small>Scheduled 2026–2030 retirement measure</small></a>
+    <a class="download-card" href="data/top_candidates_100mw.csv" download><span class="download-icon">CSV</span><strong>Combined candidate cohorts</strong><small>Retired and watchlist records with cohort field</small></a>
+    <a class="download-card" href="data/provenance.csv" download><span class="download-icon">EVD</span><strong>Field-level provenance</strong><small>Source, file, retrieval date, and confidence by field</small></a>
+    <a class="download-card" href="data/bundles_500mw.csv" download><span class="download-icon">CSV</span><strong>All bundle illustrations</strong><small>Singles and multisite examples, explicitly illustrative</small></a>
   </div>
 </section>
 
-<section id="top-candidates" class="block">
-  <div class="block-head">
-    <h2>Top candidates, 100 MW and above</h2>
-    <p>Fully retired plants and plants with retirements planned 2026–2030, grades A–C. Click a column to sort; click a row's pin to locate it on the map.</p>
-  </div>
-  <div class="table-tools">
-    <input type="search" id="t-search" placeholder="Search name, state, county, operator" aria-label="Search candidates">
-    <label class="check"><input type="checkbox" id="t-norepower"> Hide sites with a repower signal</label>
-    <span id="t-count" class="small"></span>
-    <div class="dl">
-      <a class="btn ghost" href="data/top_candidates_100mw.csv" download>Top candidates CSV</a>
-      <a class="btn ghost" href="data/sites.csv" download>All sites CSV</a>
-      <a class="btn ghost" href="data/sites.geojson" download>All sites GeoJSON</a>
-      <a class="btn ghost" href="data/bundles_500mw.csv" download>Bundles CSV</a>
-    </div>
-  </div>
-  <div class="table-wrap">
-    <table id="top-table">
-      <thead><tr id="top-head"></tr></thead>
-      <tbody id="top-body"></tbody>
-    </table>
-  </div>
-  <button class="btn" id="t-more">Show more</button>
-</section>
-
-<section id="method" class="block">
-  <div class="block-head"><h2>Method and caveats</h2><p>The short version. Full details are in the repository README and <code>docs/GAPS.md</code>.</p></div>
+<section id="method" class="section method-section">
+  <div class="section-heading"><div><p class="kicker">05 / Read the evidence</p><h2>What this inventory can—and cannot—say</h2></div><p>Version 0 is a collection and validation stage. Do not rank sites for acquisition until the gold-set and quality gates in the project methodology are met.</p></div>
   <div class="cols">
-    <div class="card">
-      <h3>How the v0 list was built</h3>
-      <ul>
-        <li>Retired (since 2002) and planned-retirement thermal and nuclear generators from EIA-860M (Oct 2026), grouped to plants.</li>
-        <li>Heavy-industry facilities from EPA's greenhouse gas reporting data, flagged as closure candidates when they stopped reporting before 2023.</li>
-        <li>Wind (ERCOT, SPP) and solar (CAISO, ERCOT) plants of 100 MW or more in the lowest quarter of 2025 capacity factor, as a crude curtailment proxy.</li>
-        <li>Each site joined to the nearest HIFLD substation and transmission line for voltage context.</li>
-        <li>Every field keeps its source and retrieval date; blanks mean unknown, never zero.</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>Confidence grades</h3>
-      <ul>
-        <li><b>A</b>: MW from a regulator filing.</li>
-        <li><b>B</b>: fully retired plant; location corroborated by a substation within 2 km or a transmission line within 1 km.</li>
-        <li><b>C</b>: single source, partly operating, or retirement only planned.</li>
-        <li><b>D</b>: closure or curtailment inferred indirectly; MW unknown or not a load measure.</li>
-      </ul>
-    </div>
-    <div class="card warn">
-      <h3>Known limitations</h3>
-      <ul>
-        <li>Nameplate is not deliverable load. A data center needs its own utility load service; a retired plant's injection rights do not transfer to load.</li>
-        <li>Deal and redevelopment status is unchecked except Hawesville, KY (already acquired). Many large retired plants are likely sold, demolished or reused.</li>
-        <li>Industrial closures carry no MW in bulk data, and a facility can stop reporting by dropping below a threshold.</li>
-        <li>The substation layer is a 2018 copy; owner is the last EIA operator, not the land owner.</li>
-        <li>Low capacity factor is a weak proxy for curtailment.</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>Next iteration</h3>
-      <ul>
-        <li>Sale and redevelopment checks for every grade B site of 100 MW or more.</li>
-        <li>Utility load-service evidence: PSC filings, ISO studies, queue points of interconnection.</li>
-        <li>Industrial MW from rate cases, special contracts and air permits.</li>
-        <li>OpenStreetMap substations and a refreshed grid layer.</li>
-        <li>Paper records worth digitizing: special power contracts, substation one-line diagrams, old air permits, county deed books.</li>
-      </ul>
-    </div>
+    <article class="info-card"><h3>Separate site and capacity facts</h3><ul><li>Records preserve source IDs; nearby operating or planned plants flag a possible same-property conflict, not a confirmed parcel match.</li><li>Retired, scheduled retirement, still-operating, planned-new, and verified load-service MW are separate measures. No combined MW total is shown.</li><li>Actual closure dates remain blank unless supported. A last EPA reporting year is shown as a reporting signal, not a closure date.</li><li>Coordinate status is validated independently. Matching records, mapped records, and unlocated records are counted separately.</li></ul></article>
+    <article class="info-card"><h3>Confidence grades</h3><ul><li><b>A</b>: MW from a regulator filing.</li><li><b>B</b>: fully retired plant; location corroborated by a nearby substation or transmission line.</li><li><b>C</b>: single source, partly operating, or retirement only planned.</li><li><b>D</b>: closure or curtailment inferred indirectly; MW unknown or not a load measure.</li></ul></article>
+    <article class="info-card"><h3>Nearby and grid context</h3><ul><li>Nearby operating/planned EIA IDs need parcel and interconnection review before distinct-site counts are treated as physical sites.</li><li>Balancing-area proxies are explicitly labeled with donor and distance when available; proxy geography does not establish a utility or load zone.</li><li>Line and substation distances are geographic corroboration only. Infrastructure status and current service need verification.</li><li>Retired injection rights do not transfer to data-center load service.</li></ul></article>
+    <article class="info-card"><h3>Next validation work</h3><ul><li>Verify sale, redevelopment, site control, and utility territory for priority cohorts.</li><li>Collect utility load-service evidence from PSC filings, ISO studies, and queue points of interconnection.</li><li>Resolve industrial MW and contract terms from rate cases, permits, and paper archives.</li><li>Calibrate precision, recall, location, MW, ownership, duplicate, and provenance coverage against a hand-verified gold set.</li></ul></article>
   </div>
-</section>
-
-<section id="sources" class="block">
-  <div class="block-head"><h2>Data sources and licenses</h2><p>All v0 inputs are public US government data or public records. Raw files are fetched by scripts and checksummed in the repository manifest.</p></div>
-  <div class="table-wrap">
-    <table class="plain">
-      <thead><tr><th>Source</th><th>Used for</th><th>License / terms</th></tr></thead>
-      <tbody>
-        <tr><td><a href="https://www.eia.gov/electricity/data/eia860m/">EIA-860M, Oct 2026</a></td><td>Retired and planned-retirement generators: capacity, coordinates, county, balancing authority, operator, years</td><td>US federal government data</td></tr>
-        <tr><td><a href="https://www.eia.gov/electricity/data/eia860/">EIA-860, 2025</a></td><td>Grid voltage and transmission owner</td><td>US federal government data</td></tr>
-        <tr><td><a href="https://www.eia.gov/electricity/data/eia923/">EIA-923, 2025</a></td><td>Net generation for the wind/solar capacity-factor proxy</td><td>US federal government data</td></tr>
-        <tr><td><a href="https://www.epa.gov/ghgreporting/data-sets">EPA GHGRP, 2010–2023</a></td><td>Heavy-industry facilities and closure signals</td><td>US federal government data</td></tr>
-        <tr><td><a href="https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf">USGS Mineral Commodity Summaries 2026, aluminum</a></td><td>Idled smelters (Hawesville KY, New Madrid MO)</td><td>US federal government data</td></tr>
-        <tr><td>Kentucky PSC case 2026-00115, reported by <a href="https://www.enr.com/articles/63556-terawulf-advances-4b-data-center-at-former-kentucky-smelter">ENR</a></td><td>Hawesville: 482 MW transmission capability; acquired Feb 2026</td><td>Public record; facts cited</td></tr>
-        <tr><td>HIFLD transmission lines and substations (surviving ArcGIS copies; the HIFLD Open portal closed Aug 2025)</td><td>Nearest line and substation voltage context</td><td>US government works</td></tr>
-        <tr><td><a href="https://github.com/topojson/us-atlas">us-atlas</a> (Census state boundaries)</td><td>Map outlines</td><td>ISC license (code), public domain Census data</td></tr>
-        <tr><td><a href="https://leafletjs.com">Leaflet</a> 1.9.4 · <a href="https://www.chartjs.org">Chart.js</a> 4</td><td>Map and charts, vendored in <code>site/vendor</code></td><td>BSD-2 · MIT</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p class="note">No third-party map tiles are loaded: the map draws state outlines only, so there are no tile-usage terms to follow. Popups link out to OpenStreetMap and satellite views for checks.</p>
 </section>
 </main>
-
-<footer class="foot">
-  <div>
-    <strong>Stranded energy sites · market sweep v0</strong><br>
-    Data retrieved <span id="f-retrieved"></span> · data commit <code id="f-commit"></code> · site built <span id="f-built"></span>
-  </div>
-  <div><a id="f-repo" href="#">Repository</a> · <a href="data/sites.csv" download>sites.csv</a> · <a href="data/sites.geojson" download>sites.geojson</a></div>
-</footer>
+<footer class="foot"><div><strong>Fieldnote · stranded energy site inventory · v0</strong><p>Retrieved <span id="f-retrieved">—</span> · input revision <code id="f-revision">—</code> · site build revision <code id="f-build-revision">—</code></p></div><div><a id="f-repo" href="https://github.com/lispmeister/AI-energy-arbitrage-opportunities">Repository</a><span id="asset-status" role="status"></span></div></footer>
 
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
