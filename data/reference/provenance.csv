@@ -1,0 +1,12 @@
+reference_id,field,value,source_url,source_date,retrieved_utc,confidence,notes
+REF-001,facility_name,Navajo Generating Station,https://www.eia.gov/states/AZ/analysis,2026-12-12,2026-12-12,A,Official EIA state profile identifies the named plant.
+REF-001,expected_class,closed_candidate,https://www.eia.gov/states/AZ/analysis,2026-12-12,2026-12-12,A,EIA states permanently closed late 2019.
+REF-002,facility_name,Indian Point Energy Center,https://www.eia.gov/todayinEnergy/detail.php?id=47776,2021-04-30,2026-12-12,A,EIA identifies facility and last reactor retirement.
+REF-002,expected_class,closed_candidate,https://www.eia.gov/todayinEnergy/detail.php?id=47776,2021-04-30,2026-12-12,A,EIA states last operating reactor permanently stopped generation April 30 2021.
+REF-002,independent_capacity_mw,1040,https://www.eia.gov/todayinEnergy/detail.php?id=47776,2021-04-30,2026-12-12,B,"Approximate capacity removed at final retirement, as reported by EIA."
+REF-003,facility_name,San Onofre Nuclear Generating Station,https://www.nrc.gov/facilities-safety/facility-finder/decommissioning/power-reactor/san-onofre-units-2-3,2013-07-22,2026-12-12,A,NRC decommissioning facility page.
+REF-003,expected_class,closed_candidate,https://www.nrc.gov/facilities-safety/facility-finder/decommissioning/power-reactor/san-onofre-units-2-3,2013-07-22,2026-12-12,A,NRC documents permanent cessation of units 2 and 3.
+REF-004,facility_name,Kaiser Aluminum Mead Works,https://semspub.epa.gov/work/10/100262281.pdf#page=1,2019-12-13,2026-12-12,A,EPA memo names facility and location.
+REF-004,expected_class,closed_candidate,https://semspub.epa.gov/work/10/100262281.pdf#page=1,2019-12-13,2026-12-12,A,EPA states smelter closed in 2000.
+REF-005,facility_name,Four Corners Generating Station,https://www.eia.gov/states/NM/analysis,2026-12-12,2026-12-12,A,EIA state profile identifies facility.
+REF-005,expected_class,negative_active,https://www.eia.gov/states/NM/analysis,2026-12-12,2026-12-12,B,EIA source describes current plant and future 2031 closure; latest status should be rechecked at each baseline update.
