@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+# large raw blobs: re-download via scripts (see data/raw/MANIFEST.csv)
+data/raw/osm/*.pbf
+data/raw/eia860/*.zip
+data/raw/eia860/extracted/
+data/raw/eia923/
+data/raw/ghgrp/*.zip
+data/raw/hifld/*.json
+data/interim/osm_*.csv
+data/raw/eia860m/*.xlsx
+data/raw/ghgrp/extracted/
