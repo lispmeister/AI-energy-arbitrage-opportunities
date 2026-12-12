@@ -26,3 +26,8 @@ data/interim/
 # never commit anything this large (GitHub hard limit is 100 MB)
 *.pbf
 *.parquet
+
+# browser regression artifacts
+node_modules/
+playwright-report/
+test-results/
