@@ -35,6 +35,28 @@ class GridSpatialTests(unittest.TestCase):
         self.assertTrue(pd.isna(out.nearest_in_service_line_km))
         self.assertFalse(out.grid_corroborated)
 
+    def test_repeated_publisher_id_keeps_segment_status_and_voltage_order_independent(self):
+        df = pd.DataFrame([{"site_id": "x", "lat": 0, "lon": 0}])
+        lines = [
+            {"properties": {"ID": "shared", "VOLTAGE": 69, "STATUS": "NOT AVAILABLE"},
+             "geometry": {"type": "LineString", "coordinates": [[-0.01, 0.001], [0.01, 0.001]]}},
+            {"properties": {"ID": "shared", "VOLTAGE": 230, "STATUS": "NOT AVAILABLE"},
+             "geometry": {"type": "LineString", "coordinates": [[-0.01, -0.001], [0.01, -0.001]]}},
+            {"properties": {"ID": "shared", "VOLTAGE": 345, "STATUS": "IN SERVICE"},
+             "geometry": {"type": "LineString", "coordinates": [[-0.01, 0.02], [0.01, 0.02]]}},
+        ]
+        forward = add_grid_context(df, [], lines).iloc[0]
+        reverse = add_grid_context(df, [], list(reversed(lines))).iloc[0]
+        for out in (forward, reverse):
+            self.assertEqual(out.nearest_line_feature_id, "shared")
+            self.assertEqual(out.nearest_line_status, "NOT AVAILABLE")
+            self.assertAlmostEqual(out.nearest_in_service_line_km, 2 * np.pi * 6371.0088 * 0.02 / 360, places=2)
+            self.assertFalse(out.grid_corroborated)
+            self.assertEqual(out.max_line_kv_2km, 230)
+            self.assertEqual(out.line_feature_ids_2km, "shared")
+        self.assertEqual(forward.nearest_line_status, reverse.nearest_line_status)
+        self.assertEqual(forward.nearest_in_service_line_km, reverse.nearest_in_service_line_km)
+
     def test_tied_voltage_unknown_is_ambiguous_and_ids_are_stable(self):
         df = pd.DataFrame([{"site_id": "x", "lat": 0, "lon": 0}])
         lines = [

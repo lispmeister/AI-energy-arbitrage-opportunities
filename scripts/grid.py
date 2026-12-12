@@ -7,7 +7,6 @@ that crosses a site is found even when none of its source vertices is nearby.
 from __future__ import annotations
 
 import math
-from collections import defaultdict
 
 import numpy as np
 import pandas as pd
@@ -39,7 +38,7 @@ def _value(props, *keys, default=None):
 def _features_to_segments(features, chunk_km=20.0):
     """Return segment arrays and metadata; subdivide long source edges."""
     chunks = []
-    for feature in features:
+    for source_row, feature in enumerate(features):
         geom = feature.get("geometry") or {}
         if geom.get("type") == "LineString":
             paths = [geom.get("coordinates", [])]
@@ -73,7 +72,7 @@ def _features_to_segments(features, chunk_km=20.0):
                     f0, f1 = j / n, (j + 1) / n
                     p0 = (lon1 + (lon2 - lon1) * f0, lat1 + (lat2 - lat1) * f0)
                     p1 = (lon1 + (lon2 - lon1) * f1, lat1 + (lat2 - lat1) * f1)
-                    chunks.append((p0, p1, fid, status, date, voltage))
+                    chunks.append((p0, p1, fid, source_row, status, date, voltage))
     if not chunks:
         return None
     starts = np.array([c[0] for c in chunks], dtype=float)
@@ -84,9 +83,10 @@ def _features_to_segments(features, chunk_km=20.0):
     xyz = EARTH_KM * np.c_[np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)]
     return {"start": starts, "end": ends, "tree": cKDTree(xyz),
             "id": np.array([c[2] for c in chunks], object),
-            "status": np.array([c[3] for c in chunks], object),
-            "date": np.array([c[4] for c in chunks], object),
-            "voltage": np.array([c[5] for c in chunks], float)}
+            "source_row": np.array([c[3] for c in chunks], int),
+            "status": np.array([c[4] for c in chunks], object),
+            "date": np.array([c[5] for c in chunks], object),
+            "voltage": np.array([c[6] for c in chunks], float)}
 
 
 def _aeqd_xy(points, lat0, lon0):
@@ -125,39 +125,43 @@ def _line_query(index, lat, lon, windows=(2.0, 5.0)):
     t = np.clip(t, 0.0, 1.0)
     d = np.linalg.norm(a + t[:, None] * v, axis=1)
     mind = float(d.min())
-    # Multiple chunks of one feature collapse to one feature distance.
-    feature_min = {}
+    # Collapse chunks by raw source row, not the publisher's repeated business ID.
+    # IDs remain the published reference, but distinct rows can have separate
+    # geometry/status/voltage attributes.
+    row_min = {}
     for local, dist in enumerate(d):
-        fid = index["id"][ids[local]]
-        feature_min[fid] = min(feature_min.get(fid, math.inf), float(dist))
-    tied_ids = sorted(fid for fid, dist in feature_min.items() if abs(dist - mind) <= TIE_KM)
-    tied_rows = [j for j in ids if index["id"][j] in tied_ids and d[np.where(ids == j)[0][0]] <= mind + TIE_KM]
+        source_row = int(index["source_row"][ids[local]])
+        row_min[source_row] = min(row_min.get(source_row, math.inf), float(dist))
+    tied_source_rows = {row for row, dist in row_min.items() if abs(dist - mind) <= TIE_KM}
+    tied_local = [local for local, j in enumerate(ids) if int(index["source_row"][j]) in tied_source_rows and d[local] <= mind + TIE_KM]
+    tied_rows = [int(ids[local]) for local in tied_local]
     tied_voltages = {None if not math.isfinite(index["voltage"][j]) else float(index["voltage"][j]) for j in tied_rows}
     ambiguous = len(tied_voltages) > 1
-    rep_id = tied_ids[0]
-    rep = next(j for j in tied_rows if index["id"][j] == rep_id)
-    feature_status = {}
-    for j in ids:
-        feature_status.setdefault(index["id"][j], str(index["status"][j]).strip().upper())
-    in_service_distances = [dist for fid, dist in feature_min.items() if feature_status.get(fid) == "IN SERVICE"]
+    def tie_key(j):
+        voltage = index["voltage"][j]
+        endpoints = sorted((tuple(map(float, index["start"][j])), tuple(map(float, index["end"][j]))))
+        return (str(index["id"][j]), str(index["status"][j]).strip().upper(), str(index["date"][j]),
+                float(voltage) if math.isfinite(voltage) else math.inf, endpoints)
+    rep = min(tied_rows, key=tie_key)
+    rep_id = str(index["id"][rep])
+    in_service_distances = [float(d[local]) for local, j in enumerate(ids)
+                            if str(index["status"][j]).strip().upper() == "IN SERVICE"]
     out = {"nearest_line_km": mind, "nearest_line_feature_id": rep_id,
            "nearest_line_status": index["status"][rep], "nearest_line_source_date": index["date"][rep],
            "nearest_in_service_line_km": min(in_service_distances, default=np.nan),
            "nearest_line_voltage_kv": (np.nan if ambiguous else next(iter(tied_voltages))),
            "nearest_line_voltage_ambiguous": bool(ambiguous)}
     for radius_km in windows:
-        within = defaultdict(float)
-        for fid, dist in feature_min.items():
-            if dist <= radius_km + 1e-12:
-                within[fid] = dist
-        # Voltage attributes are per source feature; retain any known value in range.
-        fvolts = {}
+        near_source_rows = {row for row, dist in row_min.items() if dist <= radius_km + 1e-12}
+        within = sorted({str(index["id"][j]) for j in ids
+                         if int(index["source_row"][j]) in near_source_rows})
+        # Preserve every voltage attached to a nearby source feature row.
+        fvolts = []
         for j, dist in zip(ids, d):
-            fid = index["id"][j]
             if dist <= radius_km + 1e-12 and math.isfinite(index["voltage"][j]):
-                fvolts[fid] = index["voltage"][j]
-        out[f"max_line_kv_{int(radius_km)}km"] = max(fvolts.values(), default=np.nan)
-        out[f"line_feature_ids_{int(radius_km)}km"] = ";".join(sorted(within))
+                fvolts.append(index["voltage"][j])
+        out[f"max_line_kv_{int(radius_km)}km"] = max(fvolts, default=np.nan)
+        out[f"line_feature_ids_{int(radius_km)}km"] = ";".join(within)
     return out
 
 
