@@ -27,18 +27,28 @@ def line_points(geometry):
     raise ValueError(f"unsupported line geometry: {geometry.get('type')}")
 
 
+def line_parts(geometry):
+    if not geometry:
+        return []
+    if geometry.get("type") == "LineString":
+        return [geometry.get("coordinates", [])]
+    if geometry.get("type") == "MultiLineString":
+        return geometry.get("coordinates", [])
+    raise ValueError(f"unsupported line geometry: {geometry.get('type')}")
+
+
 def point_line_km(lon, lat, geometry):
     """Local equirectangular point-to-polyline distance, sufficient for this check."""
-    points = line_points(geometry)
     cos_lat = math.cos(math.radians(lat))
     best = math.inf
-    for (x1, y1), (x2, y2) in zip(points, points[1:]):
-        ax, ay = (x1 - lon) * cos_lat, y1 - lat
-        bx, by = (x2 - lon) * cos_lat, y2 - lat
-        dx, dy = bx - ax, by - ay
-        denom = dx * dx + dy * dy
-        t = 0 if denom == 0 else max(0, min(1, -(ax * dx + ay * dy) / denom))
-        best = min(best, math.hypot(ax + t * dx, ay + t * dy) * 111.195)
+    for points in line_parts(geometry):
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            ax, ay = (x1 - lon) * cos_lat, y1 - lat
+            bx, by = (x2 - lon) * cos_lat, y2 - lat
+            dx, dy = bx - ax, by - ay
+            denom = dx * dx + dy * dy
+            t = 0 if denom == 0 else max(0, min(1, -(ax * dx + ay * dy) / denom))
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy) * 111.195)
     return best
 
 

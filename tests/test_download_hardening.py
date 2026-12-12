@@ -6,10 +6,15 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import importlib.util
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 import common
+
+verify_spec = importlib.util.spec_from_file_location("verify_lines", pathlib.Path(__file__).resolve().parents[1] / "scripts/04_verify_lines.py")
+verify_lines = importlib.util.module_from_spec(verify_spec)
+verify_spec.loader.exec_module(verify_lines)
 
 
 class Response:
@@ -67,12 +72,37 @@ class DownloadHardeningTests(unittest.TestCase):
         common.record(dest, "https://example.test/data")
         common.record(other, "https://example.test/other")
         dest.write_bytes(b"corrupt")
-        with patch.object(common, "_request", return_value=Response(b"fresh", headers={"Content-Length": "5"})):
+        with patch.object(common, "_request", return_value=Response(b"old", headers={"Content-Length": "3"})):
             common.download("https://example.test/data", dest, delay=0)
-        self.assertEqual(dest.read_bytes(), b"fresh")
+        self.assertEqual(dest.read_bytes(), b"old")
         with self.manifest.open(newline="") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual({r["path"] for r in rows}, {str(dest), str(other)})
+
+    def test_pinned_digest_rejects_different_valid_bytes_without_replacing_snapshot(self):
+        dest = self.root / "data.bin"
+        dest.write_bytes(b"pinned")
+        common.record(dest, "https://example.test/data")
+        original_manifest = self.manifest.read_bytes()
+        with patch.object(common, "_request", return_value=Response(b"other", headers={"Content-Length": "5"})):
+            with self.assertRaises(common.SnapshotMismatch):
+                common.download("https://example.test/data", dest, force=True, delay=0)
+        self.assertEqual(dest.read_bytes(), b"pinned")
+        self.assertEqual(self.manifest.read_bytes(), original_manifest)
+
+    def test_identical_retrieval_preserves_manifest_timestamp_and_explicit_refresh_archives_old_bytes(self):
+        dest = self.root / "data.bin"
+        dest.write_bytes(b"same")
+        common.record(dest, "https://example.test/data")
+        original_manifest = self.manifest.read_bytes()
+        with patch.object(common, "_request", return_value=Response(b"same", headers={"Content-Length": "4"})):
+            common.download("https://example.test/data", dest, force=True, delay=0)
+        self.assertEqual(self.manifest.read_bytes(), original_manifest)
+        with patch.object(common, "_request", return_value=Response(b"new!", headers={"Content-Length": "4"})):
+            common.download("https://example.test/data", dest, force=True, refresh=True, delay=0)
+        self.assertEqual(dest.read_bytes(), b"new!")
+        archive = self.root / ("data.bin.previous-" + common.hashlib.sha256(b"same").hexdigest()[:12])
+        self.assertEqual(archive.read_bytes(), b"same")
 
     def test_archive_extraction_replaces_stale_files(self):
         archive, extracted = self.root / "archive.zip", self.root / "extract"
@@ -94,13 +124,27 @@ class DownloadHardeningTests(unittest.TestCase):
             ids = [int(x) for x in params["objectIds"].split(",")]
             # Return fewer than a page when requested: explicit IDs still have to reconcile.
             return Response(data={"features": [
-                {"type": "Feature", "geometry": None, "properties": {"OBJECTID": i}}
+                {"type": "Feature", "geometry": None, "properties": {"OBJECTID": i, "NAME": "site"}}
                 for i in ids[:1]
             ]})
         dest = self.root / "layer.geojson"
         with patch.object(common.requests, "get", side_effect=fake_get):
-            common.arcgis_dump(url, dest, page=3, delay=0)
+            common.arcgis_dump(url, dest, page=3, delay=0, out_fields="NAME")
         self.assertEqual(len(json.loads(dest.read_text())["features"]), 3)
+        self.assertNotIn("OBJECTID", json.loads(dest.read_text())["features"][0]["properties"])
+        row = common._manifest_rows()[0]
+        self.assertIn('"outFields":"NAME"', row["request_params"])
+
+    def test_arcgis_rejects_feature_missing_requested_schema_field(self):
+        url = "https://service.test/FeatureServer/0"
+        def fake_get(request_url, params=None, **kwargs):
+            if request_url.endswith("/query"):
+                return Response(data={"objectIds": [1]}) if params.get("returnIdsOnly") else Response(
+                    data={"features": [{"type": "Feature", "geometry": None, "properties": {"OBJECTID": 1}}]})
+            return Response(data={"objectIdField": "OBJECTID"})
+        with patch.object(common.requests, "get", side_effect=fake_get):
+            with self.assertRaisesRegex(ValueError, "required fields"):
+                common.arcgis_dump(url, self.root / "layer.geojson", delay=0, out_fields="NAME")
 
     def test_arcgis_rejects_error_json_even_on_http_200(self):
         url = "https://service.test/FeatureServer/0"
@@ -117,6 +161,11 @@ class DownloadHardeningTests(unittest.TestCase):
         self.assertIs(result, second)
         self.assertEqual(get.call_count, 2)
         sleep.assert_called_with(3.0)
+
+    def test_multipart_distance_does_not_connect_disjoint_parts(self):
+        geom = {"type": "MultiLineString", "coordinates": [[[-1, 0], [0, 0]], [[10, 0], [11, 0]]]}
+        distance = verify_lines.point_line_km(5, 0, geom)
+        self.assertGreater(distance, 500)
 
 
 if __name__ == "__main__":

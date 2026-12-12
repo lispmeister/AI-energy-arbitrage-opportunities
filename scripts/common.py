@@ -17,10 +17,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 MANIFEST = RAW / "MANIFEST.csv"
 UA = "stranded-sites-research/0.1 (contact: github.com/lispmeister)"
-FIELDS = ["path", "url", "retrieved_utc", "bytes", "sha256", "license", "notes"]
+LEGACY_FIELDS = ["path", "url", "retrieved_utc", "bytes", "sha256", "license", "notes"]
+FIELDS = LEGACY_FIELDS + ["request_params"]
 _last_request = {}
 _request_lock = threading.Lock()
 MAX_RETRIES = 5
+
+
+class SnapshotMismatch(ValueError):
+    """Publisher bytes changed relative to the repository's pinned snapshot."""
 
 
 def sha256(path):
@@ -36,9 +41,9 @@ def _manifest_rows():
         return []
     with open(MANIFEST, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
-        if reader.fieldnames != FIELDS:
+        if reader.fieldnames not in (FIELDS, LEGACY_FIELDS):
             raise ValueError(f"Unexpected manifest schema: {reader.fieldnames}")
-        return list(reader)
+        return [{**row, "request_params": row.get("request_params", "")} for row in reader]
 
 
 def _relative(path):
@@ -48,10 +53,12 @@ def _relative(path):
         return str(path)
 
 
-def _cached(path, url, validator=None):
+def _cached(path, url, validator=None, request_params=None):
     if not path.is_file():
         return False
-    rows = [r for r in _manifest_rows() if r.get("path") == _relative(path) and r.get("url") == url]
+    signature = json.dumps(request_params or {}, sort_keys=True, separators=(",", ":"))
+    rows = [r for r in _manifest_rows() if r.get("path") == _relative(path) and r.get("url") == url
+            and (not r.get("request_params") or r["request_params"] == signature)]
     if not rows:
         return False
     row = rows[-1]
@@ -62,13 +69,18 @@ def _cached(path, url, validator=None):
     return True
 
 
-def record(path, url, license="", notes=""):
+def record(path, url, license="", notes="", request_params=None, preserve_same=True):
     path = pathlib.Path(path)
+    prior = [r for r in _manifest_rows() if r.get("path") == _relative(path)]
+    digest, size = sha256(path), path.stat().st_size
+    if preserve_same and prior and prior[-1].get("sha256") == digest and int(prior[-1].get("bytes", -1)) == size:
+        return
     rows = [r for r in _manifest_rows() if r.get("path") != _relative(path)]
     rows.append({
         "path": _relative(path), "url": url,
         "retrieved_utc": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-        "bytes": path.stat().st_size, "sha256": sha256(path), "license": license, "notes": notes,
+        "bytes": size, "sha256": digest, "license": license, "notes": notes,
+        "request_params": json.dumps(request_params or {}, sort_keys=True, separators=(",", ":")),
     })
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=MANIFEST.name + ".", suffix=".tmp", dir=MANIFEST.parent)
@@ -133,11 +145,30 @@ def _commit_file(tmp, dest):
     os.replace(tmp, dest)
 
 
+def _recorded_digest(dest, url):
+    matches = [r for r in _manifest_rows() if r.get("path") == _relative(dest) and r.get("url") == url]
+    return matches[-1].get("sha256") if matches else None
+
+
+def _archive_previous(dest, digest, license="", notes="", request_params=None):
+    archive = dest.with_name(dest.name + ".previous-" + digest[:12])
+    if not archive.exists():
+        import shutil
+        shutil.copy2(dest, archive)
+    record(archive, _recorded_url(dest), license, notes + " preserved before explicit refresh", request_params)
+    return archive
+
+
+def _recorded_url(dest):
+    rows = [r for r in _manifest_rows() if r.get("path") == _relative(dest)]
+    return rows[-1].get("url", "") if rows else ""
+
+
 def download(url, dest, license="", notes="", force=False, delay=1.0,
-             validator=None, expected_bytes=None):
+             validator=None, expected_bytes=None, expected_sha256=None, refresh=False):
     dest = pathlib.Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and not force:
+    if dest.exists() and not force and not refresh:
         if _cached(dest, url, validator):
             return dest
     for attempt in range(MAX_RETRIES + 1):
@@ -160,13 +191,25 @@ def download(url, dest, license="", notes="", force=False, delay=1.0,
                     raise ValueError(f"truncated download: expected {expected_header} bytes, got {received}")
                 if expected_bytes is not None and received != expected_bytes:
                     raise ValueError(f"unexpected download size: expected {expected_bytes}, got {received}")
+                digest = sha256(tmp)
+                pinned = expected_sha256 or _recorded_digest(dest, url)
+                if pinned and digest != pinned and not refresh:
+                    raise SnapshotMismatch(f"download SHA-256 mismatch: expected {pinned}, got {digest}; use explicit refresh")
                 if validator:
                     validator(tmp)
             finally:
                 response.close()
+            if refresh and dest.exists():
+                old_digest = sha256(dest)
+                if old_digest != digest:
+                    _archive_previous(dest, old_digest, license, notes)
             _commit_file(tmp, dest)
             record(dest, url, license, notes)
             return dest
+        except SnapshotMismatch:
+            if tmp.exists():
+                tmp.unlink()
+            raise
         except (requests.RequestException, OSError, ValueError, zipfile.BadZipFile) as exc:
             if tmp.exists():
                 tmp.unlink()
@@ -176,7 +219,7 @@ def download(url, dest, license="", notes="", force=False, delay=1.0,
     return dest
 
 
-def _validate_feature_collection(path, id_field=None, expected_ids=None, expected_count=None):
+def _validate_feature_collection(path, id_field=None, expected_ids=None, expected_count=None, required_fields=None):
     if isinstance(path, dict):
         data = path
     else:
@@ -188,6 +231,16 @@ def _validate_feature_collection(path, id_field=None, expected_ids=None, expecte
     if any(not isinstance(f, dict) or f.get("type") != "Feature" or not isinstance(f.get("properties"), dict)
            for f in features):
         raise ValueError("invalid GeoJSON feature schema")
+    required = {field.lower() for field in (required_fields or [])}
+    for feature in features:
+        present = {key.lower() for key in feature["properties"]}
+        missing = required - present
+        if missing:
+            raise ValueError(f"feature missing required fields: {sorted(missing)}")
+        geom = feature.get("geometry")
+        if geom is not None and (not isinstance(geom, dict) or geom.get("type") not in {
+                "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"}):
+            raise ValueError("invalid feature geometry")
     if expected_count is not None and len(features) != expected_count:
         raise ValueError(f"feature count mismatch: expected {expected_count}, got {len(features)}")
     if id_field or expected_ids is not None:
@@ -248,10 +301,14 @@ def extract_zip(source, destination):
     return destination
 
 
-def validate_zip(path):
+def validate_zip(path, required_members=()):
     with zipfile.ZipFile(path) as archive:
-        if not archive.namelist() or archive.testzip() is not None:
+        names = set(archive.namelist())
+        if not names or archive.testzip() is not None:
             raise ValueError(f"invalid or empty ZIP archive: {path}")
+        absent = set(required_members) - names
+        if absent:
+            raise ValueError(f"ZIP archive missing required members: {sorted(absent)}")
 
 
 def validate_xlsx(path):
@@ -274,15 +331,22 @@ def _arcgis_json(response):
 
 
 def arcgis_dump(layer_url, dest, page=2000, where="1=1", out_fields="*", license="", notes="", delay=1.0,
-                extra=None, expected_count=None, expected_ids=None, id_field=None):
+                extra=None, expected_count=None, expected_ids=None, id_field=None, refresh=False):
     """Fetch every ArcGIS feature, validate stable IDs, then atomically publish GeoJSON."""
     dest = pathlib.Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     query_url = layer_url.rstrip("/") + "/query"
-    if dest.exists() and not expected_ids and expected_count is None:
-        if _cached(dest, layer_url, lambda p: _validate_feature_collection(p, id_field=id_field)):
-            return dest
     extra = dict(extra or {})
+    request_params = {
+        "id_query": {"where": where, "returnIdsOnly": "true", "returnGeometry": "false", "f": "json"},
+        "layer_query": {"f": "json"},
+        "feature_query": {"objectIds": "complete ID inventory in chunks", "outFields": out_fields,
+                           "outSR": 4326, "returnGeometry": "true", "f": "geojson", **extra},
+        "page_size": page,
+    }
+    if dest.exists() and not expected_ids and expected_count is None and not refresh:
+        if _cached(dest, layer_url, lambda p: _validate_feature_collection(p, id_field=id_field), request_params):
+            return dest
     # Ask the service for its complete ID inventory; page length alone is not a completion signal.
     id_params = {"where": where, "returnIdsOnly": "true", "returnGeometry": "false", "f": "json"}
     r = _request(query_url, params=id_params, delay=delay)
@@ -358,8 +422,20 @@ def arcgis_dump(layer_url, dest, page=2000, where="1=1", out_fields="*", license
         all_features.extend(fetch_complete(ordered_ids[start:start + page]))
     if len(all_features) != len(target_ids):
         raise ValueError("ArcGIS returned incomplete feature set")
+    requested_fields = [] if out_fields == "*" else [x.strip() for x in out_fields.split(",") if x.strip()]
+    required_fields = requested_fields + [service_id_field]
     _validate_feature_collection({"type": "FeatureCollection", "features": all_features}, id_field=id_field,
-                                 expected_ids=target_ids, expected_count=expected_count)
+                                 expected_ids=target_ids, expected_count=expected_count,
+                                 required_fields=required_fields)
+    # Keep service bookkeeping IDs out of the published snapshot when they were
+    # only requested to reconcile paging. HIFLD's historical snapshot predates
+    # the added OBJECTID_1 field; retaining the project's selected schema keeps
+    # byte-identical replay possible while validation still checks every ID.
+    if out_fields != "*" and service_id_field.lower() not in {x.strip().lower() for x in out_fields.split(",")}:
+        for feature in all_features:
+            for key in list(feature["properties"]):
+                if key.lower() == service_id_field.lower():
+                    del feature["properties"][key]
     fd, tmp_name = tempfile.mkstemp(prefix=dest.name + ".", suffix=".partial", dir=dest.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -367,8 +443,16 @@ def arcgis_dump(layer_url, dest, page=2000, where="1=1", out_fields="*", license
                       separators=(",", ":"))
             f.flush()
             os.fsync(f.fileno())
+        digest = sha256(tmp_name)
+        pinned = _recorded_digest(dest, layer_url)
+        if pinned and digest != pinned and not refresh:
+            raise SnapshotMismatch(f"ArcGIS snapshot SHA-256 mismatch: expected {pinned}, got {digest}; use explicit refresh")
+        if refresh and dest.exists():
+            old_digest = sha256(dest)
+            if old_digest != digest:
+                _archive_previous(dest, old_digest, license, notes, request_params)
         _commit_file(tmp_name, dest)
-        record(dest, layer_url, license, notes + f" features={len(all_features)}")
+        record(dest, layer_url, license, notes + f" features={len(all_features)}", request_params)
     finally:
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
