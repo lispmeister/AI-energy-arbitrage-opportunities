@@ -23,6 +23,17 @@ class GridSpatialTests(unittest.TestCase):
         self.assertEqual(out.nearest_line_source_date, "2026-01-01")
         self.assertEqual(out.nearest_line_voltage_kv, 230)
         self.assertEqual(out.max_line_kv_2km, 230)
+        self.assertAlmostEqual(out.nearest_in_service_line_km, 0.0, places=7)
+        self.assertTrue(out.grid_corroborated)
+
+    def test_inactive_nearest_line_is_not_grid_corroboration(self):
+        df = pd.DataFrame([{"site_id": "x", "lat": 0, "lon": 0}])
+        lines = [{"properties": {"OBJECTID": 9, "VOLTAGE": 230, "STATUS": "INACTIVE"},
+                  "geometry": {"type": "LineString", "coordinates": [[-0.001, 0], [0.001, 0]]}}]
+        out = add_grid_context(df, [], lines).iloc[0]
+        self.assertAlmostEqual(out.nearest_line_km, 0.0, places=7)
+        self.assertTrue(pd.isna(out.nearest_in_service_line_km))
+        self.assertFalse(out.grid_corroborated)
 
     def test_tied_voltage_unknown_is_ambiguous_and_ids_are_stable(self):
         df = pd.DataFrame([{"site_id": "x", "lat": 0, "lon": 0}])
@@ -43,6 +54,12 @@ class GridSpatialTests(unittest.TestCase):
         self.assertFalse(out.geo_coordinates_valid)
         self.assertTrue(pd.isna(out.nearest_line_km))
         self.assertTrue(pd.isna(out.nearest_sub_km))
+
+    def test_sentinel_substation_names_remain_blank(self):
+        df = pd.DataFrame([{"site_id": "x", "lat": 0, "lon": 0}])
+        substations = [{"properties": {"OBJECTID": 1, "NAME": "UNKNOWN", "LATITUDE": 0, "LONGITUDE": 0}}]
+        out = add_grid_context(df, substations, []).iloc[0]
+        self.assertEqual(out.nearest_sub_name, "")
 
     def test_nearby_eia_conflicts_keep_ids_and_do_not_self_match(self):
         df = pd.DataFrame([{"site_id": "EIA-10", "eia_plant_id": 10, "lat": 40, "lon": -100}])
@@ -71,12 +88,38 @@ class GridSpatialTests(unittest.TestCase):
             {"plant_id": 22, "lat": 40, "lon": -100, "ba_code": "nan"},
         ])
         out = add_ba_proxies(df, src)
-        self.assertEqual(out.iloc[0].ba_proxy_outcome, "matched")
-        self.assertEqual(out.iloc[0].ba_proxy_donor_site_id, "EIA-20")
-        self.assertEqual(out.iloc[0].ba_proxy_code, "MISO")
+        self.assertEqual(out.iloc[0].ba_proxy_outcome, "ambiguous_donor")
+        self.assertEqual(out.iloc[0].ba_proxy_donor_site_id, "")
+        self.assertEqual(out.iloc[0].ba_proxy_code, "")
         self.assertEqual(out.iloc[1].ba_proxy_outcome, "missing_coordinates")
         self.assertEqual(out.iloc[2].ba_proxy_outcome, "ineligible")
         self.assertEqual(out.iloc[3].ba_proxy_outcome, "not_needed")
+
+    def test_conflicting_ba_source_rows_are_not_used_as_proxy_donors(self):
+        df = pd.DataFrame([{
+            "site_id": "GHGRP-1", "asset_type": "2_aluminum_smelter", "lat": 40, "lon": -100,
+            "ba_code": "", "eia_plant_id": "",
+        }])
+        source = pd.DataFrame([
+            {"plant_id": 20, "lat": 40, "lon": -100.001, "ba_code": "MISO"},
+            {"plant_id": 20, "lat": 40, "lon": -100.001, "ba_code": "PJM"},
+        ])
+        out = add_ba_proxies(df, source).iloc[0]
+        self.assertEqual(out.ba_proxy_outcome, "no_donor")
+        self.assertEqual(out.ba_proxy_code, "")
+
+    def test_equally_near_donors_with_different_ba_codes_are_ambiguous(self):
+        df = pd.DataFrame([{
+            "site_id": "GHGRP-1", "asset_type": "2_aluminum_smelter", "lat": 40, "lon": -100,
+            "ba_code": "", "eia_plant_id": "",
+        }])
+        source = pd.DataFrame([
+            {"plant_id": 20, "lat": 40, "lon": -100.001, "ba_code": "MISO"},
+            {"plant_id": 21, "lat": 40, "lon": -100.001, "ba_code": "PJM"},
+        ])
+        out = add_ba_proxies(df, source).iloc[0]
+        self.assertEqual(out.ba_proxy_outcome, "ambiguous_donor")
+        self.assertEqual(out.ba_proxy_code, "")
 
 
 if __name__ == "__main__":

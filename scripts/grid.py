@@ -31,7 +31,7 @@ def valid_coordinates(lat, lon) -> bool:
 def _value(props, *keys, default=None):
     for key in keys:
         val = props.get(key)
-        if val is not None and str(val).strip() not in ("", "nan", "None"):
+        if val is not None and str(val).strip().lower() not in ("", "nan", "none", "null", "unknown", "n/a", "na"):
             return val
     return default
 
@@ -136,8 +136,13 @@ def _line_query(index, lat, lon, windows=(2.0, 5.0)):
     ambiguous = len(tied_voltages) > 1
     rep_id = tied_ids[0]
     rep = next(j for j in tied_rows if index["id"][j] == rep_id)
+    feature_status = {}
+    for j in ids:
+        feature_status.setdefault(index["id"][j], str(index["status"][j]).strip().upper())
+    in_service_distances = [dist for fid, dist in feature_min.items() if feature_status.get(fid) == "IN SERVICE"]
     out = {"nearest_line_km": mind, "nearest_line_feature_id": rep_id,
            "nearest_line_status": index["status"][rep], "nearest_line_source_date": index["date"][rep],
+           "nearest_in_service_line_km": min(in_service_distances, default=np.nan),
            "nearest_line_voltage_kv": (np.nan if ambiguous else next(iter(tied_voltages))),
            "nearest_line_voltage_ambiguous": bool(ambiguous)}
     for radius_km in windows:
@@ -214,7 +219,7 @@ def add_grid_context(df, substation_features, line_features):
     valid = [valid_coordinates(r.get("lat"), r.get("lon")) for r in result.to_dict("records")]
     result["geo_coordinates_valid"] = valid
     line_cols = ["nearest_line_km", "nearest_line_feature_id", "nearest_line_status", "nearest_line_source_date",
-                 "nearest_line_voltage_kv", "nearest_line_voltage_ambiguous", "max_line_kv_2km", "line_feature_ids_2km",
+                 "nearest_in_service_line_km", "nearest_line_voltage_kv", "nearest_line_voltage_ambiguous", "max_line_kv_2km", "line_feature_ids_2km",
                  "max_line_kv_5km", "line_feature_ids_5km"]
     sub_cols = ["nearest_sub_km", "nearest_sub_feature_id", "nearest_sub_name", "nearest_sub_max_kv",
                 "nearest_sub_voltage_ambiguous", "max_sub_kv_5km", "substation_feature_ids_5km"]
@@ -231,7 +236,7 @@ def add_grid_context(df, substation_features, line_features):
             for k, v in _line_query(line_index, lat, lon).items(): result.at[idx, k] = v
         if sub_index:
             for k, v in _sub_query(sub_index, lat, lon).items(): result.at[idx, k] = v
-    result["grid_corroborated"] = (pd.to_numeric(result["nearest_sub_km"], errors="coerce") <= 2.0) | (pd.to_numeric(result["nearest_line_km"], errors="coerce") <= 1.0)
+    result["grid_corroborated"] = (pd.to_numeric(result["nearest_sub_km"], errors="coerce") <= 2.0) | (pd.to_numeric(result["nearest_in_service_line_km"], errors="coerce") <= 1.0)
     return result
 
 
@@ -300,7 +305,12 @@ def add_ba_proxies(df, eia_source_rows, radius_km=40.0):
     if not all((idc,latc,lonc,bac)): raise ValueError("eia_source_rows requires plant_id, lat, lon and ba_code columns")
     src=source[[idc,latc,lonc,bac]].copy(); src["_pid"]=src[idc].astype(str).str.replace(r"\.0$", "", regex=True)
     src["_lat"]=pd.to_numeric(src[latc],errors="coerce");src["_lon"]=pd.to_numeric(src[lonc],errors="coerce")
-    src["_ba"]=src[bac].fillna("").astype(str).str.strip(); src=src[(src["_ba"]!="") & (~src["_ba"].str.lower().isin(["nan","none"])) & src.apply(lambda r:valid_coordinates(r._lat,r._lon),axis=1)]
+    src["_ba"]=src[bac].fillna("").astype(str).str.strip(); src=src[(src["_ba"]!="") & (~src["_ba"].str.lower().isin(["nan","none","null","unknown","n/a","na"])) & src.apply(lambda r:valid_coordinates(r._lat,r._lon),axis=1)]
+    # A plant ID with contradictory source BA assignments is not a valid
+    # donor. Choosing one by sort order would turn a source conflict into a
+    # confident geographic proxy.
+    conflicting_ids = set(src.groupby("_pid")["_ba"].nunique().loc[lambda counts: counts > 1].index)
+    src=src[~src._pid.isin(conflicting_ids)]
     src=src.sort_values(["_pid","_lat","_lon","_ba"],kind="stable").drop_duplicates("_pid")
     pts=src[["_lat","_lon"]].to_numpy(float); la,lo=np.radians(pts[:,0]),np.radians(pts[:,1])
     tree=cKDTree(EARTH_KM*np.c_[np.cos(la)*np.cos(lo),np.cos(la)*np.sin(lo),np.sin(la)]) if len(pts) else None
@@ -328,7 +338,12 @@ def add_ba_proxies(df, eia_source_rows, radius_km=40.0):
             if d<=radius_km+1e-9: options.append((d,str(src.iloc[i]["_pid"]),str(src.iloc[i]["_ba"])))
         if not options:
             codes.append("");donors.append("");distances.append(np.nan);outcomes.append("no_donor");continue
-        d,pid,code=min(options,key=lambda x:(x[0],x[1]))
+        best_distance=min(option[0] for option in options)
+        nearest=[option for option in options if abs(option[0]-best_distance) <= TIE_KM]
+        nearest_codes={option[2] for option in nearest}
+        if len(nearest_codes) > 1:
+            codes.append("");donors.append("");distances.append(np.nan);outcomes.append("ambiguous_donor");continue
+        d,pid,code=min(nearest,key=lambda x:(x[1],x[2]))
         codes.append(code);donors.append(f"EIA-{pid}");distances.append(d);outcomes.append("matched")
     result["ba_proxy_code"]=codes;result["ba_proxy_donor_site_id"]=donors;result["ba_proxy_distance_km"]=distances;result["ba_proxy_outcome"]=outcomes
     return result

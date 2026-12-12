@@ -7,7 +7,7 @@ import unittest
 import pandas as pd
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from record_helpers import exact_capacity_sum
+from record_helpers import exact_capacity_sum, threshold_eligibility, valid_capacity, validate_deal_checks, validate_physical_crosswalk, validate_site_facts
 
 class RecordBuildTests(unittest.TestCase):
     @classmethod
@@ -94,6 +94,58 @@ class RecordBuildTests(unittest.TestCase):
         total = exact_capacity_sum(source, "plant_id")
         self.assertTrue(pd.isna(total.loc[1]))
         self.assertEqual(total.loc[2], 75.0)
+
+    def test_explicit_zero_capacity_is_not_confused_with_unknown(self):
+        source = pd.DataFrame({"plant_id": [1, 2, 2], "mw": [0.0, 0.0, 50.0]})
+        total = exact_capacity_sum(source, "plant_id")
+        self.assertEqual(total.loc[1], 0.0)
+        self.assertEqual(total.loc[2], 50.0)
+        parsed = valid_capacity(pd.Series([0, -1, "not reported"]))
+        self.assertEqual(parsed.iloc[0], 0)
+        self.assertTrue(pd.isna(parsed.iloc[1]))
+        self.assertTrue(pd.isna(parsed.iloc[2]))
+        eligible = threshold_eligibility(pd.Series([0.0, float("nan"), 120.0]), [True, True, True])
+        self.assertFalse(eligible.iloc[0])
+        self.assertTrue(pd.isna(eligible.iloc[1]))
+        self.assertTrue(eligible.iloc[2])
+        self.assertFalse(threshold_eligibility(pd.Series([None]), [False]).iloc[0])
+
+    def test_malformed_curated_manual_facts_fail_closed(self):
+        valid = pd.DataFrame([{
+            "site_id": "EIA-1", "field": "status", "value": "retired_full",
+            "source_url": "https://example.test/source", "source_title": "Primary source",
+            "source_file": "source.pdf", "source_date": "2026-01-02", "reviewed_utc": "2026-01-03",
+            "confidence": "B", "notes": "",
+        }])
+        validate_site_facts(valid, {"status"})
+        for column, bad in (("field", "confidence"), ("reviewed_utc", "soon"), ("source_date", "20260102"),
+                            ("confidence", "unknown"), ("value", "unknown")):
+            malformed = valid.copy()
+            malformed.loc[0, column] = bad
+            with self.subTest(column=column):
+                with self.assertRaises(ValueError):
+                    validate_site_facts(malformed, {"status"})
+
+    def test_unreviewed_crosswalk_rows_never_count_and_bad_status_fails(self):
+        crosswalk = pd.DataFrame([{
+            "site_id": "EIA-1", "physical_site_id": "PROPERTY-1", "review_status": "pending",
+            "source_url": "", "source_title": "", "source_date": "", "reviewed_utc": "", "notes": "",
+        }])
+        self.assertTrue(validate_physical_crosswalk(crosswalk).empty)
+        crosswalk.loc[0, "review_status"] = "reviewd"
+        with self.assertRaises(ValueError):
+            validate_physical_crosswalk(crosswalk)
+
+    def test_malformed_deal_evidence_cannot_establish_a_positive_status(self):
+        row = pd.DataFrame([{
+            "site_id": "EIA-1", "deal_status": "acquired", "reviewed_utc": "2026-01-03",
+            "source_url": "https://example.test/source", "source_title": "Primary source",
+            "source_date": "2026-01-02", "notes": "",
+        }])
+        validate_deal_checks(row, {"acquired", "unresolved"})
+        row.loc[0, "reviewed_utc"] = "soon"
+        with self.assertRaises(ValueError):
+            validate_deal_checks(row, {"acquired", "unresolved"})
 
 
 if __name__ == "__main__":

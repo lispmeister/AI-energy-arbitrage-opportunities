@@ -5,11 +5,10 @@ Outputs (data/processed/):
   provenance.csv              per-field provenance: site_id, field, value, source, source_id, retrieved, confidence
 Rules follow docs/METHODOLOGY.md (v1). No value is invented: unknown fields stay blank.
 """
-import json, math, csv, datetime, pathlib, re
+import json, math, csv, pathlib
 import numpy as np, pandas as pd
-from scipy.spatial import cKDTree
 from grid import add_grid_context, add_nearby_eia_matches, add_ba_proxies
-from record_helpers import exact_capacity_sum
+from record_helpers import exact_capacity_sum, threshold_eligibility, valid_capacity, valid_iso_date, validate_deal_checks, validate_site_facts, validate_physical_crosswalk
 from revisions import write_stage10_snapshot
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -38,7 +37,6 @@ SRC = {
     "GHGRP": ("EPA GHGRP 2010-2023 summary", "data/raw/ghgrp/2023_data_summary_spreadsheets.zip"),
     "HSUB": ("HIFLD substations (2018 copy)", "data/raw/hifld/hifld_substations_2018.json"),
     "HTX": ("HIFLD transmission lines", "data/raw/hifld/hifld_transmission_lines.json"),
-    "KYPSC": ("Kentucky PSC case 2026-00115 / ENR 2026-08-25", ""),
 }
 
 BA_TO_ISO = {"ERCO": "ERCOT", "PJM": "PJM", "MISO": "MISO", "SWPP": "SPP", "CISO": "CAISO",
@@ -47,6 +45,12 @@ def iso_of(ba):
     if not isinstance(ba, str) or not ba.strip():
         return ""
     return BA_TO_ISO.get(ba.strip(), "Non-RTO")
+
+def clean_text(value):
+    if pd.isna(value):
+        return ""
+    value = str(value).strip()
+    return "" if value.lower() in {"", "nan", "none", "null", "unknown", "n/a", "na"} else value
 
 FUEL = {**{k: "coal" for k in ["BIT", "SUB", "LIG", "RC", "WC", "ANT", "SGC", "SC"]},
         **{k: "gas" for k in ["NG", "OG", "BFG", "SGP"]},
@@ -65,7 +69,7 @@ for d in (op, ret, pl):
     d["fuel"] = d["Energy Source Code"].map(FUEL).fillna("other")
     # Unknown capacity must remain unknown. Presence in the status sheet is
     # independent of whether the unit's reported nameplate parses.
-    d["mw"] = pd.to_numeric(d["Nameplate Capacity (MW)"], errors="coerce")
+    d["mw"] = valid_capacity(d["Nameplate Capacity (MW)"])
 
 op["plan_ret_year"] = pd.to_numeric(op["Planned Retirement Year"], errors="coerce")
 op_thermal = op[op.fuel != "other"]
@@ -124,17 +128,18 @@ for pid in sorted(ids):
         fuel = ret_fuel.get(pid); cap = rmw
         rr = ret_th[ret_th["Plant ID"] == pid]
         built = rr["Operating Year"].min(); closure = np.nan; plan_close = retiring_yr.get(pid, np.nan)
-    kv = p860["Grid Voltage (kV)"].get(pid, np.nan) if pid in p860.index else np.nan
-    tx_owner = p860["Transmission or Distribution System Owner"].get(pid, "") if pid in p860.index else ""
-    rec = dict(site_id=f"EIA-{pid}", name=m["Plant Name"], asset_type=TYPE_OF_FUEL.get(fuel, "4_gas_oil_plant"),
-               status=status, lat=m["Latitude"], lon=m["Longitude"], state=m["Plant State"], county=m["County"],
-               ba_code=m["Balancing Authority Code"], iso_rto=iso_of(m["Balancing Authority Code"]),
+    kv = pd.to_numeric(p860["Grid Voltage (kV)"].get(pid, np.nan), errors="coerce") if pid in p860.index else np.nan
+    tx_owner = clean_text(p860["Transmission or Distribution System Owner"].get(pid, "")) if pid in p860.index else ""
+    ba_code = clean_text(m["Balancing Authority Code"])
+    rec = dict(site_id=f"EIA-{pid}", name=clean_text(m["Plant Name"]), asset_type=TYPE_OF_FUEL.get(fuel, "4_gas_oil_plant"),
+               status=status, lat=m["Latitude"], lon=m["Longitude"], state=clean_text(m["Plant State"]), county=clean_text(m["County"]),
+               ba_code=ba_code, iso_rto=iso_of(ba_code),
                capacity_mw_best=round(cap, 1) if pd.notna(cap) else np.nan, capacity_basis="retired_plant_nameplate" if status != "retiring_planned" else "planned_retirement_nameplate",
                retired_mw=round(rmw, 1) if pd.notna(rmw) else np.nan, operating_mw_remaining=round(omw, 1) if pd.notna(omw) else np.nan, retiring_mw_2026_2030=round(rtmw, 1) if pd.notna(rtmw) else np.nan,
                planned_new_mw_same_plant=round(float(planned_mw.get(pid)), 1) if pd.notna(planned_mw.get(pid, np.nan)) else np.nan,
                built_year=built, closure_year=closure, last_unit_retirement_year=ret_last_year.get(pid, np.nan), planned_retirement_year=plan_close, planned_retirement_last_year=retiring_last_yr.get(pid, np.nan),
                verified_load_mw=np.nan, physical_site_id="",
-               operator=m["Entity Name"], owner_current="", grid_voltage_kv_eia=kv, tx_owner_eia=tx_owner,
+               operator=clean_text(m["Entity Name"]), owner_current="", grid_voltage_kv_eia=kv, tx_owner_eia=tx_owner,
                eia_plant_id=pid, ghgrp_id="", frs_id="", peak_ghg_tco2e="", ghgrp_last_year="")
     s860m = SRC["860M"]
     prov = {f: s860m for f in ["name", "lat", "lon", "state", "county", "ba_code", "capacity_mw_best", "retired_mw",
@@ -170,7 +175,7 @@ for _, r in gi.iterrows():
     stopped = int(r.last_year) < 2023
     rec = dict(site_id=f"GHGRP-{int(r['Facility Id'])}", name=r["Facility Name"], asset_type=r.itype,
                status="closure_signal_stopped_reporting" if stopped else "idled_per_usgs",
-               lat=r["Latitude"], lon=r["Longitude"], state=r["State"], county=str(r["County"]).replace(" COUNTY", "").title(),
+               lat=r["Latitude"], lon=r["Longitude"], state=clean_text(r["State"]), county=clean_text(r["County"]).replace(" COUNTY", "").title(),
                ba_code="", iso_rto="", capacity_mw_best=np.nan, capacity_basis="", retired_mw=np.nan, operating_mw_remaining=np.nan,
                retiring_mw_2026_2030=np.nan, planned_new_mw_same_plant=np.nan, built_year=np.nan,
                closure_year=np.nan, last_unit_retirement_year=np.nan, planned_retirement_year=np.nan, planned_retirement_last_year=np.nan,
@@ -181,17 +186,6 @@ for _, r in gi.iterrows():
     prov = {f: SRC["GHGRP"] for f in ["name", "lat", "lon", "state", "county", "closure_year", "status", "asset_type", "peak_ghg_tco2e", "ghgrp_last_year"]}
     add(rec, prov)
 
-# Hawesville: published deliverable transmission capability (Kentucky PSC, via ENR / Big Rivers filing)
-for rec, prov in rows:
-    if rec["status"] == "idled_per_usgs":
-        prov["status"] = ("USGS Mineral Commodity Summaries 2026, aluminum", "data/raw/usgs_mcs2026_aluminum.pdf")
-haw = [i for i, (rec, _) in enumerate(rows) if str(rec["name"]).upper() == "CENTURY ALUMINUM OF KENTUCKY"]
-for i in haw:
-    rec, prov = rows[i]
-    rec.update(capacity_mw_best=482.0, capacity_basis="psc_filing", status="acquired_in_redevelopment",
-               owner_current="")
-    prov.update({k: SRC["KYPSC"] for k in ["capacity_mw_best"]})
-
 # ---------------- Intermittent: low capacity factor proxy for curtailment ----------------
 g923 = pd.read_excel(RAW / "eia923/extracted/EIA923_Schedules_2_3_4_5_M_12_2025_Final.xlsx", "Page 1 Generation and Fuel Data", header=5)
 g923 = g923.rename(columns=lambda c: c.replace("\n", " "))
@@ -201,7 +195,7 @@ gen = g923[g923["Reported Fuel Type Code"].isin(["WND", "SUN"])].groupby(["Plant
 # annual 2025 operable generators + EIA-923 annual 2025 plant/fuel generation.
 g860 = pd.read_excel(RAW / "eia860/extracted/3_1_Generator_Y2025.xlsx", "Operable", header=1)
 g860["Plant Code"] = pd.to_numeric(g860["Plant Code"], errors="coerce")
-g860["Nameplate Capacity (MW)"] = pd.to_numeric(g860["Nameplate Capacity (MW)"], errors="coerce")
+g860["Nameplate Capacity (MW)"] = valid_capacity(g860["Nameplate Capacity (MW)"])
 g860["Operating Year"] = pd.to_numeric(g860["Operating Year"], errors="coerce")
 # Only include plants whose generating cohort existed for the full measurement
 # year and had no declared in-year capacity change. This avoids comparing a
@@ -229,13 +223,13 @@ focus = focus[focus.cf_rank_pct <= 0.25]
 for _, r in focus.iterrows():
     pid = int(r["Plant ID"]); m = plant_meta.loc[pid]
     t = "18_wind_congested" if r["Energy Source Code"] == "WND" else "19_solar_curtailed"
-    rec = dict(site_id=f"EIA-{pid}-{r['Energy Source Code']}", name=m["Plant Name"], asset_type=t,
-               status="operating_low_cf_proxy", lat=m["Latitude"], lon=m["Longitude"], state=m["Plant State"], county=m["County"],
-               ba_code=r.ba, iso_rto=r.iso, capacity_mw_best=round(r.mw, 1), capacity_basis="operating_nameplate",
+    rec = dict(site_id=f"EIA-{pid}-{r['Energy Source Code']}", name=clean_text(m["Plant Name"]), asset_type=t,
+               status="operating_low_cf_proxy", lat=m["Latitude"], lon=m["Longitude"], state=clean_text(m["Plant State"]), county=clean_text(m["County"]),
+               ba_code=clean_text(r.ba), iso_rto=clean_text(r.iso), capacity_mw_best=round(r.mw, 1), capacity_basis="operating_nameplate",
                retired_mw=np.nan, operating_mw_remaining=round(r.mw, 1), retiring_mw_2026_2030=np.nan,
                planned_new_mw_same_plant=round(float(planned_mw.get(pid, 0)), 1), built_year=np.nan, closure_year=np.nan,
-               planned_retirement_year=np.nan, operator=m["Entity Name"], owner_current="",
-               grid_voltage_kv_eia=p860["Grid Voltage (kV)"].get(pid, np.nan) if pid in p860.index else np.nan,
+               planned_retirement_year=np.nan, operator=clean_text(m["Entity Name"]), owner_current="",
+               grid_voltage_kv_eia=pd.to_numeric(p860["Grid Voltage (kV)"].get(pid, np.nan), errors="coerce") if pid in p860.index else np.nan,
                tx_owner_eia="", eia_plant_id=pid, ghgrp_id="", frs_id="", peak_ghg_tco2e="", ghgrp_last_year="",
                capacity_factor_2025=round(r.cf, 3), cf_percentile_in_iso=round(r.cf_rank_pct, 2))
     prov = {f: SRC["860M"] for f in ["name", "lat", "lon", "state", "county", "ba_code", "capacity_mw_best", "operator"]}
@@ -260,14 +254,10 @@ df["lat"] = pd.to_numeric(df.lat, errors="coerce"); df["lon"] = pd.to_numeric(df
 MANUAL = ROOT / "data/curated"
 curation_register = pd.read_csv(MANUAL / "curation_register.csv", dtype=str).fillna("")
 deal_snapshot_date = curation_register.loc[curation_register.source_file.eq("deal_checks.csv"), "reviewed_utc"].iloc[0]
+if not valid_iso_date(deal_snapshot_date):
+    raise ValueError("Curated deal-check register requires an ISO reviewed_utc date")
 manual_facts = pd.read_csv(MANUAL / "site_facts.csv", dtype=str).fillna("")
-fact_missing_columns = {"site_id", "field", "value", "source_url", "source_title", "reviewed_utc", "confidence", "notes"} - set(manual_facts.columns)
-if fact_missing_columns:
-    raise ValueError(f"Curated site facts missing columns: {sorted(fact_missing_columns)}")
-if manual_facts.site_id.str.strip().eq("").any() or manual_facts.duplicated(["site_id", "field"]).any():
-    raise ValueError("Curated site facts require unique, nonblank (site_id, field) keys")
-if manual_facts.reviewed_utc.str.strip().eq("").any() or manual_facts.source_url.str.strip().eq("").any():
-    raise ValueError("Curated site facts require source URLs and reviewed_utc dates")
+validate_site_facts(manual_facts, {"capacity_mw_best", "capacity_basis", "verified_load_mw", "closure_year", "built_year", "status"})
 unknown_fact_ids = sorted(set(manual_facts.site_id) - set(df.site_id))
 if unknown_fact_ids:
     raise ValueError(f"Curated site facts refer to unknown site IDs: {unknown_fact_ids}")
@@ -282,19 +272,10 @@ for _, fact in manual_facts.iterrows():
         df.loc[match, field] = val
         manual_source_by_site_field[(fact.site_id, field)] = fact
 crosswalk = pd.read_csv(MANUAL / "physical_site_crosswalk.csv", dtype=str).fillna("")
-cross_cols = {"site_id", "physical_site_id", "review_status", "source_url", "source_title", "reviewed_utc", "notes"}
-if cross_cols - set(crosswalk.columns):
-    raise ValueError(f"Curated crosswalk missing columns: {sorted(cross_cols - set(crosswalk.columns))}")
-if crosswalk.site_id.str.strip().eq("").any() or crosswalk.site_id.duplicated().any():
-    raise ValueError("Curated crosswalk requires unique, nonblank site IDs")
-if crosswalk.reviewed_utc.str.strip().eq("").any() or crosswalk.source_url.str.strip().eq("").any():
-    raise ValueError("Curated crosswalk requires source URLs and reviewed_utc dates")
-if crosswalk.physical_site_id.str.strip().eq("").any():
-    raise ValueError("Curated crosswalk rows require a reviewed physical_site_id")
+crosswalk = validate_physical_crosswalk(crosswalk)
 unknown_crosswalk_ids = sorted(set(crosswalk.site_id) - set(df.site_id))
 if unknown_crosswalk_ids:
     raise ValueError(f"Curated crosswalk refers to unknown site IDs: {unknown_crosswalk_ids}")
-crosswalk = crosswalk[crosswalk.review_status.eq("reviewed")]
 df["physical_site_id"] = df.site_id.map(crosswalk.set_index("site_id").physical_site_id).fillna("")
 
 # Merge the base deal-check file with any reviewed evidence rows. Multiple
@@ -308,18 +289,14 @@ for path in deal_files:
     missing_columns = set(deal_columns) - set(part.columns)
     if missing_columns:
         raise ValueError(f"{path.relative_to(ROOT)} missing deal-check columns: {sorted(missing_columns)}")
-    part = part[deal_columns].copy()
+    part = part[deal_columns + (["source_date"] if "source_date" in part.columns else [])].copy()
+    if "source_date" not in part.columns:
+        part["source_date"] = ""
     part["source_file"] = str(path.relative_to(ROOT))
     deal_parts.append(part)
 deal_raw = pd.concat(deal_parts, ignore_index=True).sort_values(["site_id", "reviewed_utc", "source_file", "source_url"], kind="stable")
-if deal_raw.site_id.str.strip().eq("").any():
-    raise ValueError("Deal-check evidence contains a blank site_id")
-if deal_raw.reviewed_utc.str.strip().eq("").any() or deal_raw.source_url.str.strip().eq("").any() or deal_raw.source_title.str.strip().eq("").any():
-    raise ValueError("Deal-check evidence requires source URL, title and reviewed_utc")
 allowed_deal_statuses = {"acquired", "redevelopment", "operating", "retired_confirmed", "unresolved", "not_checked"}
-bad_status = set(deal_raw.deal_status) - allowed_deal_statuses
-if bad_status:
-    raise ValueError(f"Unsupported deal-check statuses: {sorted(bad_status)}")
+validate_deal_checks(deal_raw, allowed_deal_statuses)
 unknown_deal_ids = sorted(set(deal_raw.site_id) - set(df.site_id))
 if unknown_deal_ids:
     raise ValueError(f"Deal-check IDs missing from current site records: {unknown_deal_ids}")
@@ -331,7 +308,7 @@ deal_checks = deal_raw.groupby("site_id", as_index=False, sort=True).agg(
     deal_status=("deal_status", lambda values: next(iter(set(values))) if len(set(values)) == 1 else "unresolved"),
     reviewed_utc=("reviewed_utc", "max"), source_url=("source_url", join_unique),
     source_title=("source_title", join_unique), notes=("notes", join_unique), source_file=("source_file", join_unique),
-    source_date=("source_date", join_unique) if "source_date" in deal_raw.columns else ("reviewed_utc", lambda _: ""),
+    source_date=("source_date", join_unique),
 )
 
 # The full EIA-860M population drives proximity checks; it is deliberately not
@@ -345,63 +322,13 @@ eia_source_rows = eia_source_rows.rename(columns={"source_status": "status"})
 eia_source_rows["site_id"] = "EIA-" + eia_source_rows.plant_id.astype(int).astype(str)
 
 # ---------------- Grid context joins ----------------
-def xyz(lat, lon):
-    la, lo = np.radians(lat), np.radians(lon)
-    return np.c_[np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)] * 6371.0
 sub = json.load(open(RAW / "hifld/hifld_substations_2018.json"))["features"]
-S = pd.DataFrame([f["properties"] for f in sub])
-S["lat"] = pd.to_numeric(S.LATITUDE, errors="coerce"); S["lon"] = pd.to_numeric(S.LONGITUDE, errors="coerce")
-S["kv"] = pd.to_numeric(S.MAX_VOLTAG, errors="coerce"); S.loc[S.kv <= 0, "kv"] = np.nan
-S = S.dropna(subset=["lat", "lon"])
-stree = cKDTree(xyz(S.lat.values, S.lon.values))
 txf = json.load(open(RAW / "hifld/hifld_transmission_lines.json"))["features"]
-pts, kvs = [], []
-for f in txf:
-    kv = f["properties"].get("VOLTAGE"); kv = kv if (kv is not None and kv > 0) else np.nan
-    geom = f.get("geometry") or {}
-    lines = geom.get("coordinates", []) if geom.get("type") == "MultiLineString" else [geom.get("coordinates", [])]
-    for ln in lines:
-        for lon, lat in ln:
-            pts.append((lat, lon)); kvs.append(kv)
-P = np.array(pts); KV = np.array(kvs, dtype=float)
-ttree = cKDTree(xyz(P[:, 0], P[:, 1]))
-ok = df.lat.notna() & df.lon.notna()
-X = xyz(df.loc[ok, "lat"].values, df.loc[ok, "lon"].values)
-d, i = stree.query(X)
-df.loc[ok, "nearest_sub_km"] = np.round(d, 2)
-df.loc[ok, "nearest_sub_name"] = S.NAME.values[i]
-df.loc[ok, "nearest_sub_max_kv"] = S.kv.values[i]
-# highest-voltage substation within 5 km
-near = stree.query_ball_point(X, r=5.0)
-df.loc[ok, "max_sub_kv_5km"] = [np.nanmax(S.kv.values[n]) if len(n) and np.isfinite(S.kv.values[n]).any() else np.nan for n in near]
-d2, i2 = ttree.query(X)
-df.loc[ok, "nearest_line_km"] = np.round(d2, 2)
-df.loc[ok, "nearest_line_kv"] = KV[i2]
-nearl = ttree.query_ball_point(X, r=2.0)
-df.loc[ok, "max_line_kv_2km"] = [np.nanmax(KV[n]) if len(n) and np.isfinite(KV[n]).any() else np.nan for n in nearl]
-
-# ISO/RTO for industrial sites: nearest EIA plant's BA within 40 km (proxy, flagged)
-pm = plant_meta.dropna(subset=["Latitude", "Longitude"])
-pm = pm.assign(Latitude=pd.to_numeric(pm.Latitude, errors="coerce"), Longitude=pd.to_numeric(pm.Longitude, errors="coerce")).dropna(subset=["Latitude", "Longitude"])
-ptree = cKDTree(xyz(pm.Latitude.astype(float).values, pm.Longitude.astype(float).values))
-need = ok & (df.ba_code.fillna("") == "")
-dd, ii = ptree.query(xyz(df.loc[need, "lat"].values, df.loc[need, "lon"].values))
-bas = pm["Balancing Authority Code"].values[ii]
-df.loc[need, "ba_code"] = np.where(dd <= 40, bas, "")
-df.loc[need, "iso_rto"] = [iso_of(b) if di <= 40 else "" for b, di in zip(bas, dd)]
-df["ba_is_proxy"] = need
-
 # Replace the coarse vertex-only joins with deterministic point-to-line and
 # reviewed-context helpers. Retain legacy output column names alongside IDs.
 df = add_grid_context(df, sub, txf)
 df["nearest_line_kv"] = df["nearest_line_voltage_kv"]
-df["max_line_kv_2km"] = df["max_line_kv_2km"]
-# Clear legacy unqualified BA matches and recompute only eligible industrial
-# proxies from source EIA rows with nonblank codes and valid coordinates.
-legacy_proxy = df.ba_is_proxy.fillna(False).astype(bool)
-df.loc[legacy_proxy, "ba_code"] = ""
-df.loc[legacy_proxy, "iso_rto"] = ""
-df.loc[legacy_proxy, "ba_is_proxy"] = False
+# Add only eligible, non-self BA proxies. Source assignments are preserved.
 df = add_ba_proxies(df, eia_source_rows)
 matched_proxy = df.ba_proxy_outcome.eq("matched")
 df.loc[matched_proxy, "ba_code"] = df.loc[matched_proxy, "ba_proxy_code"]
@@ -412,7 +339,6 @@ df["nearest_other_eia_id"] = df.get("nearby_other_eia_nearest_eia_id", "")
 df["nearest_other_eia_distance_m"] = df.get("nearby_other_eia_distance_m", np.nan)
 
 # ---------------- Confidence grades (methodology v1, adapted for v0) ----------------
-df["grid_corroborated"] = (df.nearest_sub_km <= 2.0) | (df.nearest_line_km <= 1.0)
 def grade(r):
     if r.capacity_basis == "psc_filing":
         return "A"
@@ -444,8 +370,9 @@ df["repower_signal"] = pd.Series(pd.NA, index=df.index, dtype="boolean")
 plant_ids = pd.to_numeric(df.eia_plant_id, errors="coerce")
 df.loc[plant_ids.isin(planned_unit_count.index), "repower_signal"] = True
 df.loc[plant_ids.notna() & ~plant_ids.isin(planned_unit_count.index), "repower_signal"] = False
-df["retired_eligible"] = (df.status.eq("retired_full") & pd.to_numeric(df.retired_mw, errors="coerce").ge(100)).astype("boolean")
-df["watchlist_eligible"] = pd.to_numeric(df.retiring_mw_2026_2030, errors="coerce").ge(100).astype("boolean")
+df["retired_eligible"] = threshold_eligibility(df.retired_mw, df.status.eq("retired_full"))
+retirement_status = df.status.isin({"retired_full", "retired_partial", "retiring_planned"})
+df["watchlist_eligible"] = threshold_eligibility(df.retiring_mw_2026_2030, retirement_status)
 df["retrieval_date"] = max(man.retrieved_utc.astype(str).str[:10])
 
 cols = ["site_id", "name", "asset_type", "status", "confidence", "mw_confidence", "capacity_mw_best", "capacity_basis",
@@ -453,7 +380,7 @@ cols = ["site_id", "name", "asset_type", "status", "confidence", "mw_confidence"
         "built_year", "closure_year", "last_unit_retirement_year", "planned_retirement_year", "planned_retirement_last_year", "retired_mw", "operating_mw_remaining",
         "retiring_mw_2026_2030", "planned_new_mw_same_plant", "repower_signal", "grid_voltage_kv_eia", "tx_owner_eia",
         "nearest_sub_km", "nearest_sub_name", "nearest_sub_feature_id", "nearest_sub_voltage_ambiguous", "substation_feature_ids_5km", "nearest_sub_max_kv", "max_sub_kv_5km",
-        "nearest_line_km", "nearest_line_feature_id", "nearest_line_status", "nearest_line_source_date", "nearest_line_voltage_ambiguous", "line_feature_ids_2km", "line_feature_ids_5km", "nearest_line_kv", "max_line_kv_2km", "max_line_kv_5km", "grid_corroborated", "geo_coordinates_valid", "capacity_factor_2025", "cf_percentile_in_iso", "peak_ghg_tco2e",
+        "nearest_line_km", "nearest_in_service_line_km", "nearest_line_feature_id", "nearest_line_status", "nearest_line_source_date", "nearest_line_voltage_ambiguous", "line_feature_ids_2km", "line_feature_ids_5km", "nearest_line_kv", "max_line_kv_2km", "max_line_kv_5km", "grid_corroborated", "geo_coordinates_valid", "capacity_factor_2025", "cf_percentile_in_iso", "peak_ghg_tco2e",
         "ghgrp_last_year", "eia_plant_id", "ghgrp_id", "frs_id", "deal_status", "deal_source_url", "deal_source_title", "deal_reviewed_utc", "deal_notes", "verified_load_mw", "retired_eligible", "watchlist_eligible", "physical_site_id", "nearby_other_eia_ids", "nearby_other_eia_count", "nearest_other_eia_id", "nearest_other_eia_distance_m", "nearby_other_eia_statuses", "ba_proxy_code", "ba_proxy_donor_site_id", "ba_proxy_distance_km", "ba_proxy_outcome", "needs_paper_check", "confidence_reason", "retrieval_date"]
 for c in cols:
     if c not in df.columns: df[c] = np.nan
@@ -488,7 +415,7 @@ RULES = {
     "deal_source_title": ("deal_checks.source_titles.v1", "curated deal evidence source_title"),
     "deal_reviewed_utc": ("deal_checks.latest_reviewed_date.v1", "curated deal evidence reviewed_utc"),
     "deal_notes": ("deal_checks.evidence_notes.v1", "curated deal evidence notes"),
-    "grid_corroborated": ("grid.proximity_threshold.v1", "nearest_sub_km|nearest_line_km"),
+    "grid_corroborated": ("grid.proximity_threshold.v2", "nearest_sub_km|nearest_in_service_line_km"),
     "geo_coordinates_valid": ("geo.finite_paired_in_range.v1", "lat|lon"),
     "confidence": ("confidence.grade_rules.v1", "capacity_basis|asset_type|status|grid_corroborated"),
     "mw_confidence": ("confidence.mw_grade_rules.v1", "capacity_mw_best|capacity_basis|grid_corroborated"),
@@ -522,6 +449,7 @@ RULES = {
     "substation_feature_ids_5km": ("grid.substations_within_5km.v2", "site lat/lon|HIFLD substation geometries"),
     "max_sub_kv_5km": ("grid.max_substation_voltage_within_5km.v2", "site lat/lon|HIFLD feature voltage"),
     "nearest_line_km": ("grid.point_to_line_distance.v2", "site lat/lon|HIFLD transmission line segments"),
+    "nearest_in_service_line_km": ("grid.nearest_in_service_line_distance.v1", "site lat/lon|HIFLD transmission line segments|STATUS=IN SERVICE"),
     "nearest_line_kv": ("grid.nearest_line_voltage.v2", "site lat/lon|HIFLD feature voltage"),
     "nearest_line_feature_id": ("grid.stable_nearest_line.v2", "site lat/lon|HIFLD feature ID"),
     "nearest_line_status": ("grid.nearest_line_reported_status.v2", "nearest HIFLD feature STATUS"),
@@ -544,6 +472,7 @@ RULES = {
 GRID_FIELDS = {"nearest_sub_km": "HSUB", "nearest_sub_name": "HSUB", "nearest_sub_max_kv": "HSUB", "max_sub_kv_5km": "HSUB",
                "nearest_sub_feature_id": "HSUB", "nearest_sub_voltage_ambiguous": "HSUB", "substation_feature_ids_5km": "HSUB",
                "nearest_line_km": "HTX", "nearest_line_kv": "HTX", "nearest_line_voltage_kv": "HTX", "max_line_kv_2km": "HTX",
+               "nearest_in_service_line_km": "HTX",
                "max_line_kv_5km": "HTX", "nearest_line_feature_id": "HTX", "nearest_line_status": "HTX", "nearest_line_source_date": "HTX",
                "nearest_line_voltage_ambiguous": "HTX", "line_feature_ids_2km": "HTX", "line_feature_ids_5km": "HTX"}
 GRID_FIELDS["nearest_sub_feature_id"] = "HSUB"
@@ -582,7 +511,7 @@ for fld in ("iso_rto",):
     SOURCE_PATHS[fld] = SRC["860M"][1]
 prov_by_id = {r["site_id"]: p for r, p in rows}
 with open(OUT / "provenance.csv", "w", newline="") as f:
-    w = csv.writer(f)
+    w = csv.writer(f, lineterminator="\n")
     w.writerow(["site_id", "field", "value", "source", "source_file", "retrieved", "confidence", "rule_id", "input_fields", "source_url", "source_date", "notes"])
     for _, r in df.iterrows():
         for fld in df.columns:
@@ -613,10 +542,6 @@ with open(OUT / "provenance.csv", "w", newline="") as f:
                 notes = "not_checked is the absence of a reviewed deal-check row as of this curated snapshot"
             elif fld in prov_by_id.get(r.site_id, {}):
                 source, path = prov_by_id[r.site_id][fld]
-                if source == SRC["KYPSC"][0]:
-                    source = "Kentucky PSC case 2026-00115 / primary filing"
-                    source_url = "https://psc.ky.gov/pscscf/2026%20cases/2026-00115/20260414_Big%20Rivers%20Electric%20Corporation%20Contract%20Filing.pdf#page=1"
-                    source_date = "2026-04-14"
             elif fld in GRID_FIELDS:
                 key = GRID_FIELDS[fld]; source, path = SRC[key]
             elif fld in RULES:
