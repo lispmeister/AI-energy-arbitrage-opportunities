@@ -121,34 +121,41 @@ class DownloadHardeningTests(unittest.TestCase):
                 return Response(data={"objectIds": [1, 2, 3]})
             if request_url.endswith("/0"):
                 return Response(data={"objectIdField": "OBJECTID"})
-            ids = [int(x) for x in params["objectIds"].split(",")]
+            return Response(data={"objectIdField": "OBJECTID"})
+        def fake_post(request_url, data=None, **kwargs):
+            ids = [int(x) for x in data["objectIds"].split(",")]
             # Return fewer than a page when requested: explicit IDs still have to reconcile.
             return Response(data={"features": [
-                {"type": "Feature", "geometry": None, "properties": {"OBJECTID": i, "NAME": "site"}}
+                {"type": "Feature", "id": i, "geometry": None, "properties": {"OBJECTID": i, "NAME": "site"}}
                 for i in ids[:1]
             ]})
         dest = self.root / "layer.geojson"
-        with patch.object(common.requests, "get", side_effect=fake_get):
+        with patch.object(common.requests, "get", side_effect=fake_get), \
+             patch.object(common.requests, "post", side_effect=fake_post):
             common.arcgis_dump(url, dest, page=3, delay=0, out_fields="NAME")
         self.assertEqual(len(json.loads(dest.read_text())["features"]), 3)
         self.assertNotIn("OBJECTID", json.loads(dest.read_text())["features"][0]["properties"])
+        self.assertNotIn("id", json.loads(dest.read_text())["features"][0])
+        self.assertIn(b'"type": "FeatureCollection", "features":', dest.read_bytes())
         row = common._manifest_rows()[0]
+        self.assertIn('"method":"POST"', row["request_params"])
         self.assertIn('"outFields":"NAME"', row["request_params"])
 
     def test_arcgis_rejects_feature_missing_requested_schema_field(self):
         url = "https://service.test/FeatureServer/0"
         def fake_get(request_url, params=None, **kwargs):
             if request_url.endswith("/query"):
-                return Response(data={"objectIds": [1]}) if params.get("returnIdsOnly") else Response(
-                    data={"features": [{"type": "Feature", "geometry": None, "properties": {"OBJECTID": 1}}]})
+                return Response(data={"objectIds": [1]})
             return Response(data={"objectIdField": "OBJECTID"})
-        with patch.object(common.requests, "get", side_effect=fake_get):
+        with patch.object(common.requests, "get", side_effect=fake_get), \
+             patch.object(common.requests, "post", return_value=Response(data={"features": [{"type": "Feature", "geometry": None, "properties": {"OBJECTID": 1}}]})):
             with self.assertRaisesRegex(ValueError, "required fields"):
                 common.arcgis_dump(url, self.root / "layer.geojson", delay=0, out_fields="NAME")
 
     def test_arcgis_rejects_error_json_even_on_http_200(self):
         url = "https://service.test/FeatureServer/0"
-        with patch.object(common.requests, "get", return_value=Response(data={"error": {"message": "bad query"}})):
+        with patch.object(common.requests, "get", side_effect=[Response(data={"objectIds": [1]}), Response(data={"objectIdField": "OBJECTID"})]), \
+             patch.object(common.requests, "post", return_value=Response(data={"error": {"message": "bad query"}})):
             with self.assertRaisesRegex(ValueError, "ArcGIS error"):
                 common.arcgis_dump(url, self.root / "layer.geojson", delay=0)
 

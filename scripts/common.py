@@ -97,7 +97,7 @@ def record(path, url, license="", notes="", request_params=None, preserve_same=T
             os.unlink(tmp_name)
 
 
-def _request(url, *, params=None, stream=False, delay=1.0, timeout=(20, 120)):
+def _request(url, *, params=None, method="GET", stream=False, delay=1.0, timeout=(20, 120)):
     host = requests.utils.urlparse(url).netloc.lower()
     for attempt in range(MAX_RETRIES + 1):
         with _request_lock:
@@ -106,7 +106,10 @@ def _request(url, *, params=None, stream=False, delay=1.0, timeout=(20, 120)):
                 time.sleep(wait)
             _last_request[host] = time.monotonic()
         try:
-            response = requests.get(url, params=params, headers={"User-Agent": UA}, timeout=timeout, stream=stream)
+            if method == "POST":
+                response = requests.post(url, data=params, headers={"User-Agent": UA}, timeout=timeout, stream=stream)
+            else:
+                response = requests.get(url, params=params, headers={"User-Agent": UA}, timeout=timeout, stream=stream)
             if response.status_code == 429 or 500 <= response.status_code < 600:
                 if attempt == MAX_RETRIES:
                     response.raise_for_status()
@@ -340,7 +343,7 @@ def arcgis_dump(layer_url, dest, page=2000, where="1=1", out_fields="*", license
     request_params = {
         "id_query": {"where": where, "returnIdsOnly": "true", "returnGeometry": "false", "f": "json"},
         "layer_query": {"f": "json"},
-        "feature_query": {"objectIds": "complete ID inventory in chunks", "outFields": out_fields,
+        "feature_query": {"method": "POST", "objectIds": "complete ID inventory in chunks", "outFields": out_fields,
                            "outSR": 4326, "returnGeometry": "true", "f": "geojson", **extra},
         "page_size": page,
     }
@@ -387,7 +390,9 @@ def arcgis_dump(layer_url, dest, page=2000, where="1=1", out_fields="*", license
                   "returnGeometry": "true", "f": "geojson", **extra}
         if out_fields != "*" and service_id_field.lower() not in {x.strip().lower() for x in out_fields.split(",")}:
             params["outFields"] = out_fields + "," + service_id_field
-        r = _request(query_url, params=params, delay=delay)
+        # ArcGIS accepts query parameters as form data. POST avoids server/proxy URL
+        # length limits when a page contains hundreds of explicit object IDs.
+        r = _request(query_url, params=params, method="POST", delay=delay)
         try:
             batch_data = _arcgis_json(r)
         finally:
@@ -433,14 +438,18 @@ def arcgis_dump(layer_url, dest, page=2000, where="1=1", out_fields="*", license
     # byte-identical replay possible while validation still checks every ID.
     if out_fields != "*" and service_id_field.lower() not in {x.strip().lower() for x in out_fields.split(",")}:
         for feature in all_features:
+            # GeoJSON may expose the service object ID as a top-level `id` even
+            # when it is absent from properties. It is validation bookkeeping,
+            # not part of the selected output schema.
+            feature.pop("id", None)
             for key in list(feature["properties"]):
                 if key.lower() == service_id_field.lower():
                     del feature["properties"][key]
     fd, tmp_name = tempfile.mkstemp(prefix=dest.name + ".", suffix=".partial", dir=dest.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"type": "FeatureCollection", "features": all_features}, f, ensure_ascii=False,
-                      separators=(",", ":"))
+            # Keep the established byte representation of checked-in snapshots.
+            json.dump({"type": "FeatureCollection", "features": all_features}, f)
             f.flush()
             os.fsync(f.fileno())
         digest = sha256(tmp_name)
