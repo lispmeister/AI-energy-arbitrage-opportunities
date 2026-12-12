@@ -328,6 +328,7 @@ function nearbySummary(s) {
   return (values.length ? values.join(", ") : fmt(s.noc, 0) + " nearby ID(s)") + (statuses ? " · " + statuses : "") + near + ". Parcel identity is not established.";
 }
 function dealLabel(value) { var labels = { not_checked: "Not checked", unresolved: "Unresolved", retired_confirmed: "Retired status confirmed", acquired: "Acquired", redevelopment: "In redevelopment", operating: "Operating" }; return labels[value] || (value ? value.replace(/_/g, " ") : "Not checked"); }
+function evidenceStatus(value) { return value == null || String(value).trim() === "" ? "Unknown · no documented evidence" : "Documented · " + String(value); }
 function safeHttps(url) { try { var u = new URL(url, window.location.href); return u.protocol === "https:" ? u.href : null; } catch (e) { return null; } }
 function detailHtml(s) {
   var facts = [
@@ -340,7 +341,10 @@ function detailHtml(s) {
     ["Physical site crosswalk", text(s.psi, "Not confirmed")], ["Nearby operating / planned EIA IDs", nearbySummary(s)],
     ["Last unit retirement", text(s.ltry)], ["Planned retirement window", plannedText(s)], ["Last EPA report", s.gy ? String(s.gy) + " · reporting history only, not a closure date" : "Not reported"],
     ["Confirmed closure year", s.cy || "Not reported"], ["Build year", s.by || "Not reported"],
-    ["Last operator", text(s.op)], ["Current owner", text(s.ow)], ["Deal status", dealLabel(s.ds)],
+    ["Last operator", text(s.op)], ["Current owner", text(s.ow)], ["Deal review status", dealLabel(s.ds)],
+    ["Site control", evidenceStatus(s.sc)], ["Utility territory", evidenceStatus(s.ut)],
+    ["Load service", evidenceStatus(s.ls) + (s.lmw != null ? " · " + fmt(s.lmw) + " MW documented" : " · verified MW unknown")],
+    ["Redevelopment evidence", s.rv == null ? "Unknown · no positive evidence recorded" : yes(s.rv) ? "Positive evidence recorded" : "Reviewed · no positive evidence found"],
     ["Repower signal", s.rp == null ? "Unknown" : yes(s.rp) ? "Yes" : "No"], ["Paper-record check", yes(s.pp) ? "Needed" : "Not flagged"],
     ["Nearest substation", text(s.sn) + (s.sk != null ? " · " + fmt(s.sk, 3) + " km" : "") + (s.skv != null ? " · " + fmt(s.skv, 0) + " kV" : "")],
     ["Nearest substation feature ID", text(s.nsi)], ["Substation voltage ambiguity", s.nsva == null ? "Not reported" : yes(s.nsva) ? "Ambiguous nearby voltage" : "Not flagged"], ["Substation feature IDs within 5 km", text(s.nsf5)],
@@ -365,8 +369,8 @@ function detailHtml(s) {
 function reviewMarkup(s) {
   if (!(s.dt || s.dr || s.dn || s.du)) return "";
   var url = safeHttps(s.du);
-  var desc = [s.dt, s.dr ? "Reviewed " + s.dr : "", s.dn].filter(Boolean).join(" · ");
-  return '<div class="detail-item full"><b>Deal / redevelopment evidence</b>' + esc(desc || "Evidence recorded") + (url ? ' · <a target="_blank" rel="noopener" href="' + esc(url) + '">Open source</a>' : "") + '</div>';
+  var desc = [s.dr ? "Latest review date " + s.dr : "Review date unknown", s.dt || "Source titles unknown", s.dn || "Reviewer notes unavailable"].join(" · ");
+  return '<div class="detail-item full"><b>Recorded review sources and notes, ordered by review date</b><span>' + esc(desc) + '</span>' + (url ? ' · <a target="_blank" rel="noopener" href="' + esc(url) + '">Open source</a>' : " · Source link unavailable") + '<div class="small">Review findings do not establish a sale, site control, utility territory, or load service.</div></div>';
 }
 function resultCard(s) {
   var mw = basisValue(s, filt.basis), grade = s.g || "?", color = GRADE_COLOR[grade] || "#9aa7a1";
@@ -463,7 +467,7 @@ function renderBundles() {
   if (!visible.length) { box.innerHTML = '<div class="bundle-empty">No multisite examples are available. The full downloads remain available below.</div>'; return; }
   box.innerHTML = visible.map(function (b, i) {
     var mw = num(b.mw), pct = mw === null ? 0 : Math.min(100, mw / 700 * 100), target = 500 / 700 * 100;
-    return '<button class="bcard" type="button" data-bundle="' + i + '" aria-pressed="' + String(filt.focusBundle === i) + '"><h3>' + esc(b.zone) + '</h3><div class="mw">' + (mw === null ? "MW unknown" : fmt(mw) + ' <small>MW retired nameplate · ' + b.members.length + ' records</small>') + '</div><div class="meter" aria-label="Illustrative retired nameplate compared with 500 MW reference"><i style="width:' + pct + '%"></i><u style="left:' + target + '%"></u></div><ul>' + b.members.map(function (m) { return '<li><span>' + esc(m.n) + ', ' + esc(m.st || "State unknown") + '</span><span>' + fmt(m.mw) + ' MW · ' + esc(m.g || "Unrated") + ' · ' + esc(dealLabel(m.deal_status)) + '</span></li>'; }).join("") + '</ul><span class="small">Anchor: ' + esc(b.members.find(function (m) { return m.id === b.anchor_id; }) ? b.members.find(function (m) { return m.id === b.anchor_id; }).n : "Member not named") + ' · within ' + fmt(b.spread_km, 1) + ' km</span><span class="go">' + (filt.focusBundle === i ? "Focused · clear focus in filter panel" : "Focus matching members on the map") + '</span></button>';
+    return '<button class="bcard" type="button" data-bundle="' + i + '" aria-pressed="' + String(filt.focusBundle === i) + '"><h3>' + esc(b.zone) + '</h3><div class="mw">' + (mw === null ? "MW unknown" : fmt(mw) + ' <small>MW retired nameplate · ' + b.members.length + ' records</small>') + '</div><div class="meter" aria-label="Illustrative retired nameplate compared with 500 MW reference"><i style="width:' + pct + '%"></i><u style="left:' + target + '%"></u></div><ul>' + b.members.map(function (m) { return '<li><span>' + esc(m.n) + ', ' + esc(m.st || "State unknown") + '</span><span>' + fmt(m.mw) + ' MW · ' + esc(m.g || "Unrated") + ' · deal review ' + esc(dealLabel(m.deal_status)) + ' · site control ' + esc(text(m.site_control_status, "unknown")) + ' · utility ' + esc(text(m.utility_territory, "unknown")) + ' · load ' + esc(text(m.load_service_status, "unknown")) + '</span></li>'; }).join("") + '</ul><span class="small">Anchor: ' + esc(b.members.find(function (m) { return m.id === b.anchor_id; }) ? b.members.find(function (m) { return m.id === b.anchor_id; }).n : "Member not named") + ' · within ' + fmt(b.spread_km, 1) + ' km</span><span class="go">' + (filt.focusBundle === i ? "Focused · clear focus in filter panel" : "Focus matching members on the map") + '</span></button>';
   }).join("");
   box.querySelectorAll("[data-bundle]").forEach(function (button) { button.addEventListener("click", function () { var i = Number(button.dataset.bundle); filt.focusBundle = filt.focusBundle === i ? null : i; applyFilters(); if (filt.focusBundle !== null) fitFocusedBundle(); $("explorer").scrollIntoView(); }); });
 }
