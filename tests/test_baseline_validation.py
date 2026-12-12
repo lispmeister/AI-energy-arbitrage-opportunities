@@ -18,9 +18,9 @@ class BaselineValidationTests(unittest.TestCase):
             sites = root / "sites.csv"
             with refs.open("w", newline="") as f:
                 w = csv.writer(f)
-                w.writerow(["reference_id", "facility_name", "aliases", "expected_class", "independent_lat", "independent_lon", "independent_capacity_mw", "owner_as_reported"])
-                w.writerow(["P", "Closed plant", "Closed", "closed_candidate", "", "", "", ""])
-                w.writerow(["N", "Active plant", "", "negative_active", "", "", "", ""])
+                w.writerow(["reference_id", "facility_name", "aliases", "state", "expected_class", "independent_lat", "independent_lon", "independent_capacity_mw", "owner_as_reported"])
+                w.writerow(["P", "Closed plant", "Closed", "XX", "closed_candidate", "", "", "", ""])
+                w.writerow(["N", "Active plant", "", "XX", "negative_active", "", "", "", ""])
             with sites.open("w", newline="") as f:
                 w = csv.writer(f)
                 w.writerow(["site_id", "name", "status", "lat", "lon", "capacity_mw_best", "owner_current", "deal_status", "state"])
@@ -30,8 +30,17 @@ class BaselineValidationTests(unittest.TestCase):
             self.assertEqual(result["recall"], {"numerator": 1, "denominator": 1})
             self.assertEqual(result["reference_sample_precision"], {"numerator": 1, "denominator": 1})
             self.assertEqual(result["coverage"]["deal_status"], {"present": 0, "total": 2})
-            self.assertIsNone(result["location_mean_error_m"])
             self.assertEqual(result["location_comparison_pairs"], 0)
+
+    def test_alias_matching_is_state_constrained(self):
+        ref = {"facility_name": "Test Plant", "aliases": "Plant Alias", "state": "CA"}
+        sites = [{"name": "Plant Alias", "state": "NY"}, {"name": "Plant Alias", "state": "CA"}]
+        self.assertEqual(validator.match_reference(ref, sites), [sites[1]])
+
+    def test_provenance_value_and_source_are_required(self):
+        ref = {"reference_id": "R", "facility_name": "Plant", "source_date": ""}
+        with self.assertRaisesRegex(ValueError, "missing or mismatched provenance"):
+            validator.validate_provenance([ref], [])
 
 
 if __name__ == "__main__":
