@@ -42,3 +42,9 @@ Not used in v0 (see docs/GAPS.md): OpenStreetMap (11.5 GB US extract download wa
 `iso_rto` / `ba_code`: from EIA. For industrial sites, proxy = BA of nearest EIA plant within 40 km (`ba_is_proxy`).
 `repower_signal`: new generators planned at the same EIA plant (site likely being reused).
 `deal_status`: not checked except Hawesville. **Many retired sites are already redeveloped or sold.**
+
+## Headline (v0, 2026-12-12)
+980 candidate sites (825 with MW). Grades: A 1 site / 482 MW; B 398 / 171,099 MW; C 302 / 134,014 MW; D 279 (124 with MW) / 23,595 MW.
+Firm pool: 419 fully retired thermal plants, no operating units, no repower planned, ~175 GW retired nameplate; 119 single sites >= 500 MW; 312 >= 100 MW.
+500 MW bundles of 50-300 MW sites within 150 km exist in PJM, MISO, SPP, ISO-NE and the Duke Energy Florida BA.
+Caveat: nameplate is not deliverable load, and deal/redevelopment status is unchecked (see docs/GAPS.md).
