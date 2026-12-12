@@ -8,7 +8,7 @@ Rules follow docs/METHODOLOGY.md (v1). No value is invented: unknown fields stay
 import json, math, csv, pathlib
 import numpy as np, pandas as pd
 from grid import add_grid_context, add_nearby_eia_matches, add_ba_proxies
-from record_helpers import exact_capacity_sum, threshold_eligibility, valid_capacity, valid_iso_date, validate_deal_checks, validate_site_facts, validate_physical_crosswalk
+from record_helpers import exact_capacity_sum, positive_evidence_signal, threshold_eligibility, valid_capacity, valid_iso_date, validate_deal_checks, validate_site_facts, validate_physical_crosswalk
 from revisions import write_stage10_snapshot
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -248,6 +248,8 @@ for _, r in focus.iterrows():
 df = pd.DataFrame([r for r, _ in rows])
 provs = [p for _, p in rows]
 df["lat"] = pd.to_numeric(df.lat, errors="coerce"); df["lon"] = pd.to_numeric(df.lon, errors="coerce")
+for field in ("site_control_status", "utility_territory", "load_service_status"):
+    df[field] = pd.Series(pd.NA, index=df.index, dtype="string")
 
 # Reviewed manual facts are joined by stable source ID and retain source-level
 # evidence. Empty deal-check files never override a known/manual result.
@@ -257,7 +259,7 @@ deal_snapshot_date = curation_register.loc[curation_register.source_file.eq("dea
 if not valid_iso_date(deal_snapshot_date):
     raise ValueError("Curated deal-check register requires an ISO reviewed_utc date")
 manual_facts = pd.read_csv(MANUAL / "site_facts.csv", dtype=str).fillna("")
-validate_site_facts(manual_facts, {"capacity_mw_best", "capacity_basis", "verified_load_mw", "closure_year", "built_year", "status"})
+validate_site_facts(manual_facts, {"capacity_mw_best", "capacity_basis", "verified_load_mw", "load_service_status", "site_control_status", "utility_territory", "closure_year", "built_year", "status"})
 unknown_fact_ids = sorted(set(manual_facts.site_id) - set(df.site_id))
 if unknown_fact_ids:
     raise ValueError(f"Curated site facts refer to unknown site IDs: {unknown_fact_ids}")
@@ -350,10 +352,10 @@ def grade(r):
         return "C"
     return "D"   # industrial closure inferred from GHGRP reporting stop; MW unknown
 df["confidence"] = df.apply(grade, axis=1)
-REASON = {"A": "MW from regulator filing; location and status from primary sources",
-          "B": "EIA location + independent HIFLD grid evidence within 2 km; MW = retired nameplate (proxy for transmission capability)",
-          "C": "Single primary source or site still partly operating / retirement only planned; MW = nameplate proxy",
-          "D": "Closure or curtailment inferred indirectly; MW unknown or not a load measure"}
+REASON = {"A": "MW from regulator filing; reported transmission capability is not verified data-center load service; acquisition reporting does not establish current deed holder",
+          "B": "EIA location + HIFLD substation or in-service transmission line proximity within 2 km; MW = retired nameplate proxy, not verified load service",
+          "C": "Single primary source or site still partly operating / retirement only planned; MW = nameplate proxy; no verified load-service evidence",
+          "D": "Closure or curtailment inferred indirectly; MW unknown or not a load measure; no verified load-service evidence"}
 df["confidence_reason"] = df.confidence.map(REASON)
 df["mw_confidence"] = np.where(df.capacity_basis == "psc_filing", "A",
                         np.where(df.capacity_mw_best.notna() & df.asset_type.str.match(r"^(1|4|5)_"), np.where(df.grid_corroborated, "B", "C"),
@@ -366,6 +368,7 @@ for _, check in deal_checks.iterrows():
 for field, source_field in [("deal_source_url", "source_url"), ("deal_source_title", "source_title"),
                             ("deal_reviewed_utc", "reviewed_utc"), ("deal_notes", "notes")]:
     df[field] = df.site_id.map(deal_checks.set_index("site_id")[source_field]).fillna("")
+df["redevelopment_evidenced"] = positive_evidence_signal(df.deal_status, "redevelopment")
 df["repower_signal"] = pd.Series(pd.NA, index=df.index, dtype="boolean")
 plant_ids = pd.to_numeric(df.eia_plant_id, errors="coerce")
 df.loc[plant_ids.isin(planned_unit_count.index), "repower_signal"] = True
@@ -381,7 +384,7 @@ cols = ["site_id", "name", "asset_type", "status", "confidence", "mw_confidence"
         "retiring_mw_2026_2030", "planned_new_mw_same_plant", "repower_signal", "grid_voltage_kv_eia", "tx_owner_eia",
         "nearest_sub_km", "nearest_sub_name", "nearest_sub_feature_id", "nearest_sub_voltage_ambiguous", "substation_feature_ids_5km", "nearest_sub_max_kv", "max_sub_kv_5km",
         "nearest_line_km", "nearest_in_service_line_km", "nearest_line_feature_id", "nearest_line_status", "nearest_line_source_date", "nearest_line_voltage_ambiguous", "line_feature_ids_2km", "line_feature_ids_5km", "nearest_line_kv", "max_line_kv_2km", "max_line_kv_5km", "grid_corroborated", "geo_coordinates_valid", "capacity_factor_2025", "cf_percentile_in_iso", "peak_ghg_tco2e",
-        "ghgrp_last_year", "eia_plant_id", "ghgrp_id", "frs_id", "deal_status", "deal_source_url", "deal_source_title", "deal_reviewed_utc", "deal_notes", "verified_load_mw", "retired_eligible", "watchlist_eligible", "physical_site_id", "nearby_other_eia_ids", "nearby_other_eia_count", "nearest_other_eia_id", "nearest_other_eia_distance_m", "nearby_other_eia_statuses", "ba_proxy_code", "ba_proxy_donor_site_id", "ba_proxy_distance_km", "ba_proxy_outcome", "needs_paper_check", "confidence_reason", "retrieval_date"]
+        "ghgrp_last_year", "eia_plant_id", "ghgrp_id", "frs_id", "deal_status", "deal_source_url", "deal_source_title", "deal_reviewed_utc", "deal_notes", "site_control_status", "utility_territory", "redevelopment_evidenced", "load_service_status", "verified_load_mw", "retired_eligible", "watchlist_eligible", "physical_site_id", "nearby_other_eia_ids", "nearby_other_eia_count", "nearest_other_eia_id", "nearest_other_eia_distance_m", "nearby_other_eia_statuses", "ba_proxy_code", "ba_proxy_donor_site_id", "ba_proxy_distance_km", "ba_proxy_outcome", "needs_paper_check", "confidence_reason", "retrieval_date"]
 for c in cols:
     if c not in df.columns: df[c] = np.nan
 df = df[cols]
@@ -406,7 +409,11 @@ RULES = {
     "watchlist_eligible": ("eligibility.scheduled_at_least_100mw_2026_2030.v1", "retiring_mw_2026_2030"),
     "repower_signal": ("activity.planned_unit_presence.v1", "EIA-860M Planned.Plant ID"),
     "closure_year": ("closure.explicit_attestation_only.v1", "curated site_facts.csv"),
-    "verified_load_mw": ("load.direct_evidence_only.v1", "curated load-service evidence"),
+    "verified_load_mw": ("load.direct_evidence_only.v1", "curated site_facts.csv direct load-service evidence"),
+    "site_control_status": ("site_control.direct_curated_evidence.v1", "curated site_facts.csv"),
+    "utility_territory": ("utility_territory.direct_curated_evidence.v1", "curated site_facts.csv"),
+    "load_service_status": ("load_service.direct_curated_evidence.v1", "curated site_facts.csv"),
+    "redevelopment_evidenced": ("redevelopment.explicit_deal_evidence.v1", "deal_status"),
     "capacity_factor_2025": ("renewables.generation_divided_by_annual_capacity.v1", "EIA-923 2025 net generation|EIA-860 2025 operable nameplate|exclude 2025 commissioning, in-year uprate/derate, explicit 2025 retirement"),
     "cf_percentile_in_iso": ("renewables.percentile_by_iso_fuel.v1", "capacity_factor_2025|iso_rto|asset_type"),
     "physical_site_id": ("crosswalk.reviewed_association_only.v1", "curated physical_site_crosswalk.csv"),
@@ -496,7 +503,9 @@ SOURCE_PATHS = {
     "planned_new_mw_same_plant": SRC["860M"][1],
     "geo_coordinates_valid": SRC["860M"][1] + ";" + SRC["GHGRP"][1],
     "eia_plant_id": SRC["860M"][1], "ghgrp_id": SRC["GHGRP"][1], "frs_id": SRC["GHGRP"][1],
-    "closure_year": "data/curated/site_facts.csv", "verified_load_mw": "data/curated/load_service_evidence.csv",
+    "closure_year": "data/curated/site_facts.csv", "verified_load_mw": "data/curated/site_facts.csv",
+    "site_control_status": "data/curated/site_facts.csv", "utility_territory": "data/curated/site_facts.csv",
+    "load_service_status": "data/curated/site_facts.csv", "redevelopment_evidenced": "data/curated/deal_checks.csv;data/curated/reviews/*.csv",
     "physical_site_id": "data/curated/physical_site_crosswalk.csv", "deal_status": "data/curated/curation_register.csv",
     "deal_source_url": "data/curated/deal_checks.csv;data/curated/reviews/*.csv",
     "deal_source_title": "data/curated/deal_checks.csv;data/curated/reviews/*.csv",
@@ -528,6 +537,10 @@ with open(OUT / "provenance.csv", "w", newline="") as f:
                 source, path, source_url, source_date = cross.source_title, "data/curated/physical_site_crosswalk.csv", cross.source_url, cross.source_date
                 manual_retrieved = cross.reviewed_utc
             elif fld == "deal_status" and r.deal_status != "not_checked":
+                check = deal_checks[deal_checks.site_id.eq(r.site_id)].iloc[0]
+                source, path, source_url, source_date = check.source_title, check.source_file, check.source_url, check.source_date
+                manual_retrieved, notes = check.reviewed_utc, check.notes
+            elif fld == "redevelopment_evidenced" and bool(r.redevelopment_evidenced):
                 check = deal_checks[deal_checks.site_id.eq(r.site_id)].iloc[0]
                 source, path, source_url, source_date = check.source_title, check.source_file, check.source_url, check.source_date
                 manual_retrieved, notes = check.reviewed_utc, check.notes

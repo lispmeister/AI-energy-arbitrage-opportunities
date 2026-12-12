@@ -7,7 +7,7 @@ import unittest
 import pandas as pd
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from record_helpers import exact_capacity_sum, threshold_eligibility, valid_capacity, validate_deal_checks, validate_physical_crosswalk, validate_site_facts
+from record_helpers import exact_capacity_sum, positive_evidence_signal, threshold_eligibility, valid_capacity, validate_deal_checks, validate_physical_crosswalk, validate_site_facts
 
 class RecordBuildTests(unittest.TestCase):
     @classmethod
@@ -146,6 +146,12 @@ class RecordBuildTests(unittest.TestCase):
         row.loc[0, "reviewed_utc"] = "soon"
         with self.assertRaises(ValueError):
             validate_deal_checks(row, {"acquired", "unresolved"})
+
+    def test_redevelopment_signal_is_positive_only_when_deal_evidence_says_so(self):
+        signal = positive_evidence_signal(pd.Series(["redevelopment", "acquired", "unresolved"]), "redevelopment")
+        self.assertTrue(signal.iloc[0])
+        self.assertTrue(pd.isna(signal.iloc[1]))
+        self.assertTrue(pd.isna(signal.iloc[2]))
 
 
 if __name__ == "__main__":

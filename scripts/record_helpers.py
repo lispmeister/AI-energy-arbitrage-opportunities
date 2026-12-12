@@ -127,3 +127,11 @@ def threshold_eligibility(values, applicable, threshold=100.0):
     known = applicable & values.notna()
     result.loc[known] = values.loc[known].ge(threshold).to_numpy()
     return result
+
+
+def positive_evidence_signal(values, positive_value):
+    """Set True for an evidenced positive state and leave all others unknown."""
+    values = pd.Series(values)
+    result = pd.Series(pd.NA, index=values.index, dtype="boolean")
+    result.loc[values.eq(positive_value)] = True
+    return result
