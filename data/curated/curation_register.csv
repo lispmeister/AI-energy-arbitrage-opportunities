@@ -1,0 +1,5 @@
+source_file,reviewed_utc,notes
+site_facts.csv,2026-12-12,"Reviewed curated manual facts and cited sources for this repository review."
+physical_site_crosswalk.csv,2026-12-12,"Reviewed physical-site associations against cited facility records."
+deal_checks.csv,2026-12-12,"Deal-check evidence snapshot; no row means not_checked as of this date."
+reviews/*.csv,2026-12-12,"Review files are merged when present; no row means no evidence was recorded as of this date."

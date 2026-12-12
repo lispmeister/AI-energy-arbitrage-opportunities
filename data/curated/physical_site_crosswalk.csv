@@ -1,0 +1,3 @@
+site_id,physical_site_id,review_status,source_url,source_title,source_date,reviewed_utc,notes
+EIA-2497,INDIAN-POINT-ENERGY-CENTER,reviewed,https://www.nrc.gov/facilities-safety/facility-finder/decommissioning/power-reactor/indian-point-unit-1,"NRC Indian Point Energy Center facility record",,2026-12-12,Shared Indian Point Energy Center property; EIA generator plant IDs remain separate.
+EIA-8907,INDIAN-POINT-ENERGY-CENTER,reviewed,https://www.nrc.gov/facilities-safety/facility-finder/decommissioning/power-reactor/indian-point-unit-1,"NRC Indian Point Energy Center facility record",,2026-12-12,Shared Indian Point Energy Center property; EIA generator plant IDs remain separate.
