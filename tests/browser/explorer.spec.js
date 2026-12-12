@@ -93,9 +93,14 @@ test('downloads match files served from this release', async ({ page }) => {
   for (const item of links) {
     const link = page.locator(`a[download][href="${item.href}"]`);
     await expect(link).toHaveAttribute('download', '');
-    const received = Buffer.from(await page.evaluate(async href => Array.from(new Uint8Array(await (await fetch(href)).arrayBuffer())), item.href));
+    const received = await page.evaluate(async href => {
+      const response = await fetch(href);
+      if (!response.ok) throw new Error(`${href} returned ${response.status}`);
+      const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    }, item.href);
     const committed = fs.readFileSync(path.join(siteDir, item.href));
-    expect(crypto.createHash('sha256').update(received).digest('hex')).toBe(crypto.createHash('sha256').update(committed).digest('hex'));
+    expect(received).toBe(crypto.createHash('sha256').update(committed).digest('hex'));
   }
 });
 
