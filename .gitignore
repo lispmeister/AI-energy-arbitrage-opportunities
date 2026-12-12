@@ -1,13 +1,28 @@
+# environments and caches
 venv/
+.venv/
 __pycache__/
 *.pyc
-# large raw blobs: re-download via scripts (see data/raw/MANIFEST.csv)
-data/raw/osm/*.pbf
-data/raw/eia860/*.zip
-data/raw/eia860/extracted/
-data/raw/eia923/
-data/raw/ghgrp/*.zip
-data/raw/hifld/*.json
-data/interim/osm_*.csv
-data/raw/eia860m/*.xlsx
-data/raw/ghgrp/extracted/
+.cache/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+
+# large raw downloads: re-created by scripts/01-03 (see data/raw/MANIFEST.csv)
+data/raw/**/*.zip
+data/raw/**/*.pbf
+data/raw/**/*.xlsx
+data/raw/**/*.json
+data/raw/**/extracted/
+data/interim/
+
+# never commit anything this large (GitHub hard limit is 100 MB)
+*.pbf
+*.parquet
