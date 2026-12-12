@@ -1,13 +1,70 @@
 {
- "built_utc": "2026-12-12 06:05 UTC",
- "data_retrieved": "2026-12-12",
- "data_commit": "104dec0",
- "repo": "https://github.com/lispmeister/AI-energy-arbitrage-opportunities",
- "total_sites": 980,
- "sites_with_mw": 825,
- "total_mw": 329190,
- "firm_sites": 419,
- "firm_mw": 175004,
- "singles_ge_500": 119,
- "singles_ge_100": 312
+  "build_revision": "26a981dc707e48244399bb6de510fd78f9654ff5dcbced142e09fc503d630b60",
+  "bundle_examples": {
+    "available_power_claim": false,
+    "illustrative_only": true,
+    "multisite_count": 27,
+    "single_count": 35
+  },
+  "capacity_by_basis": [
+    {
+      "basis": "operating_nameplate",
+      "mw": 23580.9,
+      "sites": 124
+    },
+    {
+      "basis": "planned_retirement_nameplate",
+      "mw": 28581.6,
+      "sites": 45
+    },
+    {
+      "basis": "psc_filing",
+      "mw": 482.0,
+      "sites": 1
+    },
+    {
+      "basis": "retired_plant_nameplate",
+      "mw": 274848.6,
+      "sites": 655
+    }
+  ],
+  "confirmed_physical_site_count": 1,
+  "data_retrieved": "2026-12-12",
+  "firm_mw": 169790.1,
+  "firm_sites": 314,
+  "input_revision": "8f898c60589e7e51025df6c82b81e06d4cb2181ea69485bf4587843adef2839f",
+  "mapped_sites": 977,
+  "provenance_coverage": {
+    "complete_evidence_rows": 49646,
+    "incomplete_evidence_rows": 0,
+    "nonblank_site_values": 48666,
+    "values_with_field_provenance": 48666,
+    "values_without_field_provenance": 0
+  },
+  "repo": "https://github.com/lispmeister/AI-energy-arbitrage-opportunities",
+  "retired_candidates": {
+    "mw": 169790.1,
+    "mw_unknown_sites": 0,
+    "sites": 314,
+    "sites_with_mw": 314
+  },
+  "schema_version": "site-data-v2",
+  "singles_ge_100": 314,
+  "singles_ge_500": 35,
+  "sites_with_mw": 825,
+  "stage10_snapshot_revision": "e862e0c84385a62ac72323257836e83bc9a1ddaa368ef96b52263ad9cfe85e92",
+  "total_sites": 980,
+  "unmapped_sites": 3,
+  "verified_load_service": {
+    "mw": null,
+    "mw_unknown_sites": 980,
+    "sites": 980,
+    "sites_with_mw": 0
+  },
+  "watchlist_candidates": {
+    "mw": 44281.8,
+    "mw_unknown_sites": 0,
+    "sites": 63,
+    "sites_with_mw": 63
+  }
 }
